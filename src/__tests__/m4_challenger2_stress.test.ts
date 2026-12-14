@@ -388,17 +388,19 @@ describe('Milestone 4 Empirical Adversarial Stress Harness (Challenger 2)', () =
       assert.ok(existsSync(chatTypesPath), 'src/types/chat.ts must exist on disk');
     });
 
-    it('verifies 100% absence of live Supabase Realtime subscriptions across all chat files', () => {
+    it('verifies presentation components delegate Realtime & Dexie calls to chatService via useChat', () => {
+      const chatPageOnly = readFileSync(resolve(projectRoot, 'src/pages/ChatPreview.tsx'), 'utf-8');
       assert.doesNotMatch(
-        chatPreviewContent,
-        /supabase\.channel|supabase\.from\(['"]messages['"]\)\.on/i,
-        'ChatPreview must NOT open live Supabase Realtime channels'
+        chatPageOnly,
+        /supabase\.channel|supabase\.from\(/i,
+        'ChatPreview presentation component must NOT open Supabase Realtime channels directly'
       );
       assert.doesNotMatch(
         chatRoomViewContent,
-        /supabase\.channel|supabase\.from\(['"]messages['"]\)\.on/i,
-        'ChatRoomView must NOT open live Supabase Realtime channels'
+        /supabase\.channel|supabase\.from\(/i,
+        'ChatRoomView presentation component must NOT open Supabase Realtime channels directly'
       );
+      assert.match(chatPageOnly, /useChat/, 'ChatPreview must delegate to useChat hook');
     });
 
     it('verifies exact Accent Terracotta unread badges styling in ChatPreview', () => {
@@ -435,11 +437,16 @@ describe('Milestone 4 Empirical Adversarial Stress Harness (Challenger 2)', () =
       );
     });
 
-    it('verifies interactive message dispatch updates local preview room without network dependency', () => {
+    it('verifies interactive message dispatch delegates to optimistic sendMessage in useChat', () => {
       assert.match(
         chatPreviewContent,
-        /handleSendMessage[\s\S]*?setChannels\(\(prev\) =>[\s\S]*?messages:\s*\[\.\.\.ch\.messages,\s*newMsg\]/,
-        'handleSendMessage must append to conversation thread in local state'
+        /handleSendMessage[\s\S]*?sendMessage\(/,
+        'handleSendMessage must dispatch via optimistic sendMessage service'
+      );
+      assert.match(
+        chatRoomViewContent,
+        /En attente/,
+        'ChatRoomView must expose pending sync indicator for offline messages'
       );
     });
   });

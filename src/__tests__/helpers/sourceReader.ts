@@ -105,6 +105,7 @@ export function readAppLayoutBundle(): string {
 export function readChatBundle(): string {
   return readFilesConcat([
     'src/pages/ChatPreview.tsx',
+    'src/hooks/useChat.ts',
     'src/data/mockChannels.ts',
     'src/components/modules/ChatRoomView.tsx',
   ]);

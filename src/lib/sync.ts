@@ -4,6 +4,7 @@ import { supabase } from './supabase.ts';
 import type { PointageLocal } from '../types/database';
 import { normalizeTimeString } from './hours.ts';
 import { generateUUID } from './formatters.ts';
+import { pullRemoteChat, syncPendingChatMessages } from './chatService.ts';
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
@@ -49,10 +50,12 @@ class SyncEngine {
       window.addEventListener('online', () => {
         this.triggerSync().catch(() => {});
         this.pullRemoteData().catch(() => {});
+        pullRemoteChat().catch(() => {});
       });
       // Récupère les données fraîches de Supabase si en ligne (sans injecter de données démo)
       if (navigator.onLine) {
         this.pullRemoteData().catch(() => {});
+        pullRemoteChat().catch(() => {});
       }
     }
   }
@@ -402,7 +405,13 @@ class SyncEngine {
   }
 
   public async triggerSync() {
-    return this.syncPendingPointages();
+    const pointagesResult = await this.syncPendingPointages();
+    if (!pointagesResult.requiresRealAuth) {
+      await pullRemoteChat().catch(() => {});
+    }
+    await syncPendingChatMessages().catch(() => {});
+    this.notify();
+    return pointagesResult;
   }
 
   public getStatus() {

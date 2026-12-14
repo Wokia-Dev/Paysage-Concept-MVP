@@ -35,11 +35,11 @@ describe('Milestone 4: Chat UI & Secondary Screens Polish (R6 & R2)', () => {
       assert.match(chatTypesContent, /ChatConversation/, 'chat.ts must define ChatConversation');
     });
 
-    it('implements channel filter tabs for Tous, Équipe, and Chantier without Direction', () => {
-      assert.match(chatPreviewContent, /FILTER_TABS/, 'ChatPreview must declare FILTER_TABS');
-      assert.match(chatPreviewContent, /Tous/, 'ChatPreview must include Tous filter tab');
-      assert.match(chatPreviewContent, /Équipe/, 'ChatPreview must include Équipe filter tab');
-      assert.match(chatPreviewContent, /Chantier/, 'ChatPreview must include Chantier filter tab');
+    it('renders main team channel first on top followed by chantier channels without Direction or filter/search clutter', () => {
+      assert.match(chatPreviewContent, /Canal principal/, 'ChatPreview must render Canal principal section first');
+      assert.match(chatPreviewContent, /Canaux par chantier/, 'ChatPreview must render Canaux par chantier section below');
+      assert.match(chatPreviewContent, /equipeChannels/, 'ChatPreview must render main equipe channel(s) on top');
+      assert.match(chatPreviewContent, /chantierChannels/, 'ChatPreview must render chantier channels below');
       assert.doesNotMatch(chatPreviewContent, /Direction/i, 'ChatPreview must not expose Direction tab or channel');
     });
 
@@ -51,16 +51,11 @@ describe('Milestone 4: Chat UI & Secondary Screens Polish (R6 & R2)', () => {
       );
     });
 
-    it('provides ergonomic channel search input with outdoor touch target', () => {
+    it('renders channel cards with outdoor-friendly >= 56px touch target height', () => {
       assert.match(
         chatPreviewContent,
-        /min-h-\[48px\]/,
-        'Search input in ChatPreview must enforce min 48px height'
-      );
-      assert.match(
-        chatPreviewContent,
-        /placeholder="Rechercher une conversation ou un chantier\.\.\."/,
-        'Search input must have descriptive placeholder'
+        /min-h-\[56px\]/,
+        'Channel cards in ChatPreview must enforce min 56px height'
       );
     });
 
@@ -103,17 +98,19 @@ describe('Milestone 4: Chat UI & Secondary Screens Polish (R6 & R2)', () => {
       );
     });
 
-    it('guarantees 100% static mock purity without live Supabase Realtime subscriptions', () => {
+    it('delegates Supabase & Dexie access to useChat / chatService rather than calling them in presentation components', () => {
+      const chatPageOnly = readFileSync(resolve(projectRoot, 'src/pages/ChatPreview.tsx'), 'utf-8');
       assert.doesNotMatch(
-        chatPreviewContent,
-        /supabase\.channel|supabase\.from\(['"]messages['"]\)\.on/i,
-        'ChatPreview must NOT open live Supabase Realtime WebSocket subscriptions'
+        chatPageOnly,
+        /supabase\.channel|supabase\.from\(/i,
+        'ChatPreview presentation component must NOT call Supabase directly'
       );
       assert.doesNotMatch(
         chatRoomViewContent,
-        /supabase\.channel|supabase\.from\(['"]messages['"]\)\.on/i,
-        'ChatRoomView must NOT open live Supabase Realtime WebSocket subscriptions'
+        /supabase\.channel|supabase\.from\(/i,
+        'ChatRoomView presentation component must NOT call Supabase directly'
       );
+      assert.match(chatPageOnly, /useChat/, 'ChatPreview must delegate state & sync to useChat');
     });
   });
 
@@ -247,33 +244,33 @@ describe('Milestone 4: Chat UI & Secondary Screens Polish (R6 & R2)', () => {
     });
   });
 
-  describe('Tier 3: Cross-Feature Interactions — Mock State Transitions & Deep Linking', () => {
+  describe('Tier 3: Cross-Feature Interactions — Real Chat State Transitions & Deep Linking', () => {
     it('supports deep linking to site chat channel via search params', () => {
       assert.match(
         chatPreviewContent,
         /searchParams\.get\(['"]channel['"]\)\s*\|\|\s*searchParams\.get\(['"]chantier['"]\)/,
-        'ChatPreview must read channel or chantier query param'
+        'Chat must read channel or chantier query param'
       );
     });
 
-    it('clears unread badge counter when user selects conversation', () => {
+    it('marks channel as read via markChannelAsRead when user selects conversation', () => {
       assert.match(
         chatPreviewContent,
-        /c\.id === id \? \{ \.\.\.c, unreadCount: 0 \} : c/,
-        'Selecting a channel must clear its unread badge count'
+        /handleSelectConversation[\s\S]*?markChannelAsRead\(/,
+        'Selecting a channel must persist last_read_at via markChannelAsRead'
       );
     });
 
-    it('appends user outgoing messages to conversation thread', () => {
+    it('dispatches outgoing messages optimistically via sendMessage service', () => {
       assert.match(
         chatPreviewContent,
-        /messages:\s*\[\.\.\.ch\.messages,\s*newMsg\]/,
-        'Sending message must append to local messages array'
+        /handleSendMessage[\s\S]*?sendMessage\(/,
+        'Sending message must delegate to optimistic sendMessage service'
       );
       assert.match(
-        chatPreviewContent,
-        /isOutgoing:\s*true/,
-        'New message must be marked as isOutgoing: true'
+        chatRoomViewContent,
+        /msg\.isOutgoing/,
+        'ChatRoomView must differentiate outgoing messages'
       );
     });
   });

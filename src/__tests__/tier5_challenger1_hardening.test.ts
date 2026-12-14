@@ -597,18 +597,22 @@ describe('Tier 5 Adversarial Coverage Hardening (Challenger 1)', () => {
   // =========================================================================
   // Dimension 6: Chat UI Static Mock Isolation, Channel Filter & Message Room
   // =========================================================================
-  describe('Dimension 6: Chat UI Static Mock Isolation, Channel Filter & Message Room', () => {
-    it('verifies static mock purity with zero Supabase Realtime subscriptions in Chat', () => {
+  describe('Dimension 6: Chat UI Separation, Channel Ordering & Message Room', () => {
+    it('verifies presentation components delegate Supabase & Dexie access to useChat / chatService', () => {
+      const chatPageOnly = readFileSync(resolve(projectRoot, 'src/pages/ChatPreview.tsx'), 'utf-8');
       assert.doesNotMatch(
-        chatPreviewContent,
-        /supabase\.channel|supabase\.from\(['"]messages['"]\)\.on/i,
-        'ChatPreview must not establish live Supabase Realtime WebSocket subscriptions'
+        chatPageOnly,
+        /supabase\.channel|supabase\.from\(/i,
+        'ChatPreview presentation component must not call Supabase directly'
       );
       assert.doesNotMatch(
         chatRoomViewContent,
-        /supabase\.channel|supabase\.from\(['"]messages['"]\)\.on/i,
-        'ChatRoomView must not establish live Supabase Realtime WebSocket subscriptions'
+        /supabase\.channel|supabase\.from\(/i,
+        'ChatRoomView presentation component must not call Supabase directly'
       );
+      assert.match(chatPageOnly, /useChat/, 'ChatPreview must use useChat hook');
+      assert.match(chatPreviewContent, /Canal principal/, 'Chat bundle must render Canal principal first');
+      assert.match(chatPreviewContent, /Canaux par chantier/, 'Chat bundle must render Canaux par chantier below');
     });
 
     it('verifies channel category filter tabs and search querying mechanics', () => {

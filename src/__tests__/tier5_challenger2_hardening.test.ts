@@ -757,22 +757,26 @@ describe('Tier 5 Independent Adversarial Coverage Hardening (Challenger 2)', () 
   // Dimension 5: Chat Static Mock Data Interactions & Unread Badge Behaviors
   // =========================================================================
   describe('Dimension 5: Chat Static Mock Data Interactions & Unread Badges', () => {
-    it('strictly guarantees ZERO Supabase Realtime channel subscriptions in Chat UI', () => {
+    it('ensures Chat UI presentation components delegate Realtime & Dexie to useChat / chatService', () => {
+      const chatPageOnly = readFileSync(resolve(projectRoot, 'src/pages/ChatPreview.tsx'), 'utf-8');
       assert.doesNotMatch(
-        chatPreviewContent,
+        chatPageOnly,
         /supabase\s*\.\s*channel/i,
-        'ChatPreview must not establish live Supabase Realtime channels'
+        'ChatPreview presentation component must not establish live Supabase Realtime channels directly'
       );
       assert.doesNotMatch(
         chatRoomViewContent,
         /supabase\s*\.\s*channel/i,
-        'ChatRoomView must not establish live Supabase Realtime channels'
+        'ChatRoomView presentation component must not establish live Supabase Realtime channels directly'
       );
       assert.doesNotMatch(
-        chatPreviewContent,
+        chatPageOnly,
         /new\s+WebSocket/i,
         'ChatPreview must not instantiate raw WebSockets'
       );
+      assert.match(chatPageOnly, /useChat/, 'ChatPreview must delegate to useChat hook');
+      assert.match(chatPreviewContent, /Canal principal/, 'Chat bundle must display Canal principal first');
+      assert.match(chatPreviewContent, /Canaux par chantier/, 'Chat bundle must display Canaux par chantier below');
     });
 
     it('simulates channel filter tabs (Tous | Équipe | Chantier)', () => {
@@ -1015,8 +1019,13 @@ describe('Tier 5 Independent Adversarial Coverage Hardening (Challenger 2)', () 
 
       assert.match(
         bottomNavContent,
-        /badge:\s*['"]2['"]/,
-        'BottomNav Chat tab must provide Terracotta unread badge'
+        /badge:\s*chatBadge/,
+        'BottomNav Chat tab must provide dynamic Terracotta unread badge'
+      );
+      assert.match(
+        bottomNavContent,
+        /unreadChatCount\s*>\s*0/,
+        'BottomNav must hide Chat unread badge when count is 0'
       );
     });
 

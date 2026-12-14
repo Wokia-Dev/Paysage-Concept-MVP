@@ -1,14 +1,24 @@
 import Dexie, { type Table } from 'dexie';
 import type { Chantier, Affectation, Profile, PointageLocal } from '../types/database';
+import type {
+  ChatChannelMemberRecord,
+  ChatChannelRecord,
+  ChatMessageRecord,
+} from '../types/chat';
 import { getTodayDateString } from './dates.ts';
+import { CHANTIER_IDS, DEMO_CHANNEL_IDS, PROFILE_IDS } from './seedIds.ts';
+import { generateDemoChatSeed } from '../data/mockChannels.ts';
 
-export { getTodayDateString };
+export { getTodayDateString, CHANTIER_IDS, PROFILE_IDS };
 
 export class PaysageDatabase extends Dexie {
   pointages!: Table<PointageLocal, string>;
   chantiers!: Table<Chantier, string>;
   affectations!: Table<Affectation, string>;
   profiles!: Table<Profile, string>;
+  chat_channels!: Table<ChatChannelRecord, string>;
+  chat_messages!: Table<ChatMessageRecord, string>;
+  chat_channel_members!: Table<ChatChannelMemberRecord, string>;
 
   constructor() {
     super('PaysageConceptDB');
@@ -29,26 +39,20 @@ export class PaysageDatabase extends Dexie {
       .upgrade(async (tx) => {
         await tx.table('pointages').clear();
       });
+
+    this.version(3).stores({
+      pointages: 'id, profile_id, chantier_id, date, [profile_id+date], synchronise_le, synced',
+      chantiers: 'id, statut',
+      affectations: 'id, chantier_id, profile_id, date_intervention',
+      profiles: 'id, role',
+      chat_channels: 'id, category, chantier_id',
+      chat_messages: 'id, channel_id, sender_id, created_at, [channel_id+created_at], synced',
+      chat_channel_members: 'id, channel_id, profile_id, [channel_id+profile_id]',
+    });
   }
 }
 
 export const db = new PaysageDatabase();
-
-// Identifiants conformes PostgreSQL UUID strict
-export const CHANTIER_IDS = {
-  LAURENT: 'c1000000-0000-4000-8000-000000000001',
-  CEDRES: 'c2000000-0000-4000-8000-000000000002',
-  BEAUVALLON: 'c3000000-0000-4000-8000-000000000003',
-  TECHLID: 'c4000000-0000-4000-8000-000000000004',
-};
-
-export const PROFILE_IDS = {
-  JEAN: '4fa02732-58a2-4de7-872f-1db234899c1e', // User test existant dans auth.users
-  MARC: 'd587499d-3f96-4164-b37f-01b7a442646b', // User test existant dans auth.users
-  THOMAS: 'b3000000-0000-4000-8000-000000000003',
-  LUCAS: 'b4000000-0000-4000-8000-000000000004',
-  ANTOINE: 'b5000000-0000-4000-8000-000000000005',
-};
 
 export const INITIAL_PROFILES: Profile[] = [
   {
@@ -146,6 +150,19 @@ export const INITIAL_CHANTIERS: Chantier[] = [
     contact_client: 'Techlid Entreprises - M. Voisin',
     telephone_client: '04 72 18 50 00',
   },
+  {
+    id: CHANTIER_IDS.FONTAINE,
+    nom_client: 'Jardin Fontaine - Muret Pierre & Haie',
+    adresse: '8 Impasse des Tilleuls, 69270 Fontaines-sur-Saône',
+    statut: 'termine',
+    date_debut: getTodayDateString(-14),
+    date_fin: getTodayDateString(-4),
+    description: 'Réfection de muret en pierre sèche et plantation de haie champêtre variée. Chantier réceptionné avec le client.',
+    latitude: 45.8358,
+    longitude: 4.8467,
+    contact_client: 'Mme Sophie Fontaine',
+    telephone_client: '06 55 44 33 22',
+  },
 ];
 
 /**
@@ -164,6 +181,10 @@ export function generateInitialAffectations(): Affectation[] {
       date_intervention: dateStr,
     });
   };
+
+  // Chantier terminé (J-5) pour l'historique et la section archivée du chat démo
+  add(CHANTIER_IDS.FONTAINE, PROFILE_IDS.JEAN, -5);
+  add(CHANTIER_IDS.FONTAINE, PROFILE_IDS.MARC, -5);
 
   // Hier (J-1)
   add(CHANTIER_IDS.LAURENT, PROFILE_IDS.JEAN, -1);
@@ -340,18 +361,76 @@ export async function seedSamplePointages(): Promise<void> {
  */
 export async function ensureSeedData() {
   const chantiersCount = await db.chantiers.count();
-  if (chantiersCount === 0) {
+  if (chantiersCount === 0 || !(await db.chantiers.get(CHANTIER_IDS.LAURENT))) {
     await db.chantiers.bulkPut(INITIAL_CHANTIERS);
+  } else if (!(await db.chantiers.get(CHANTIER_IDS.FONTAINE))) {
+    const fontaineChantier = INITIAL_CHANTIERS.find((c) => c.id === CHANTIER_IDS.FONTAINE);
+    if (fontaineChantier) {
+      await db.chantiers.put(fontaineChantier);
+      const fontaineAffs = generateInitialAffectations().filter(
+        (a) => a.chantier_id === CHANTIER_IDS.FONTAINE
+      );
+      if (fontaineAffs.length > 0) {
+        await db.affectations.bulkPut(fontaineAffs);
+      }
+    }
   }
 
   const profilesCount = await db.profiles.count();
-  if (profilesCount === 0) {
+  if (profilesCount === 0 || !(await db.profiles.get(PROFILE_IDS.JEAN))) {
     await db.profiles.bulkPut(INITIAL_PROFILES);
   }
 
+  const hasDemoChannels = Boolean(await db.chat_channels.get(DEMO_CHANNEL_IDS.LAURENT));
   const affectationsCount = await db.affectations.count();
-  if (affectationsCount === 0) {
+  if (affectationsCount === 0 || !hasDemoChannels) {
     await db.affectations.bulkPut(generateInitialAffectations());
+  }
+
+  const chatChannelsCount = await db.chat_channels.count();
+  if (chatChannelsCount === 0 || !hasDemoChannels) {
+    if (chatChannelsCount > 0 && !hasDemoChannels) {
+      // Transition depuis une session réelle vers la Démo : nettoie les canaux et messages distants synchronisés
+      const demoChannelIdSet = new Set(Object.values(DEMO_CHANNEL_IDS));
+      const allChannelKeys = await db.chat_channels.toCollection().primaryKeys();
+      const nonDemoKeys = allChannelKeys.filter((id) => !demoChannelIdSet.has(id));
+      if (nonDemoKeys.length > 0) {
+        await db.chat_channels.bulkDelete(nonDemoKeys);
+      }
+      const syncedMsgs = (await db.chat_messages.toArray())
+        .filter((m) => m.synced)
+        .map((m) => m.id);
+      if (syncedMsgs.length > 0) {
+        await db.chat_messages.bulkDelete(syncedMsgs);
+      }
+    }
+
+    const chatSeed = generateDemoChatSeed();
+    await db.chat_channels.bulkPut(chatSeed.channels);
+    if ((await db.chat_messages.filter((m) => m.synced).count()) === 0) {
+      await db.chat_messages.bulkPut(chatSeed.messages);
+    }
+    if ((await db.chat_channel_members.count()) === 0 || !hasDemoChannels) {
+      await db.chat_channel_members.bulkPut(chatSeed.members);
+    }
+  } else if (!(await db.chat_channels.get(DEMO_CHANNEL_IDS.FONTAINE))) {
+    const chatSeed = generateDemoChatSeed();
+    const fontaineChannel = chatSeed.channels.find((c) => c.id === DEMO_CHANNEL_IDS.FONTAINE);
+    const fontaineMessages = chatSeed.messages.filter(
+      (m) => m.channel_id === DEMO_CHANNEL_IDS.FONTAINE
+    );
+    const fontaineMembers = chatSeed.members.filter(
+      (m) => m.channel_id === DEMO_CHANNEL_IDS.FONTAINE
+    );
+    if (fontaineChannel) {
+      await db.chat_channels.put(fontaineChannel);
+    }
+    if (fontaineMessages.length > 0) {
+      await db.chat_messages.bulkPut(fontaineMessages);
+    }
+    if (fontaineMembers.length > 0) {
+      await db.chat_channel_members.bulkPut(fontaineMembers);
+    }
   }
 }
 
@@ -363,8 +442,15 @@ export async function reseedDatabase() {
   await db.chantiers.clear();
   await db.affectations.clear();
   await db.profiles.clear();
+  await db.chat_messages.clear();
+  await db.chat_channel_members.clear();
+  await db.chat_channels.clear();
 
+  const chatSeed = generateDemoChatSeed();
   await db.chantiers.bulkPut(INITIAL_CHANTIERS);
   await db.profiles.bulkPut(INITIAL_PROFILES);
   await db.affectations.bulkPut(generateInitialAffectations());
+  await db.chat_channels.bulkPut(chatSeed.channels);
+  await db.chat_messages.bulkPut(chatSeed.messages);
+  await db.chat_channel_members.bulkPut(chatSeed.members);
 }

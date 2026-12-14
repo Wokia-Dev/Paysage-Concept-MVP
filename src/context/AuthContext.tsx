@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
 import { db, INITIAL_PROFILES, ensureSeedData } from '../lib/db';
 import { syncEngine } from '../lib/sync';
+import { pullRemoteChat } from '../lib/chatService';
 import type { Profile, UserRole } from '../types/database';
 import { AuthContext } from './auth-context-base';
 
@@ -70,9 +71,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               setProfile(remoteProfile);
             }
 
-            // Récupère les chantiers, affectations et pointages depuis Supabase
+            // Récupère les chantiers, affectations, pointages et messagerie depuis Supabase
             await syncEngine.pullRemoteData();
             await syncEngine.triggerSync();
+            await pullRemoteChat();
           } else if (!savedProfileId) {
             setProfile(null);
           }
@@ -120,8 +122,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem(LOCAL_STORAGE_IS_DEMO_KEY);
         setIsDemo(false);
         setProfile(userProfile);
-        // Téléchargement immédiat et réconciliation de tous les chantiers, affectations et pointages de Supabase
+        // Téléchargement immédiat et réconciliation de tous les chantiers, affectations, pointages et messagerie de Supabase
         await syncEngine.pullRemoteData().catch(console.error);
+        await pullRemoteChat().catch(console.error);
         return { success: true };
       }
 

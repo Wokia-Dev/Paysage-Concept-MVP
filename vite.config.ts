@@ -18,6 +18,7 @@ export default defineConfig(({ mode }) => {
           target: supabaseTarget,
           changeOrigin: true,
           secure: true,
+          ws: true,
           rewrite: (path) => path.slice(proxyPrefix.length) || '/',
         },
       },

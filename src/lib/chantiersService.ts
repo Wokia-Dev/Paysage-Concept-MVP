@@ -1,6 +1,7 @@
 import { db } from './db.ts';
 import { supabase } from './supabase.ts';
 import { generateUUID } from './formatters.ts';
+import { notifyChatUpdates } from './chatService.ts';
 import type { NewAffectationInput } from './affectationsUtils.ts';
 import type { Affectation, Chantier, ChantierStatut } from '../types/database';
 
@@ -103,6 +104,39 @@ export async function createChantier(
     }
 
     await db.chantiers.put(newChantier);
+
+    if (mode.kind === 'online_jwt') {
+      // Récupère immédiatement le canal créé par le trigger SQL sur public.chantiers
+      try {
+        const { data: createdChannel } = await supabase
+          .from('chat_channels')
+          .select('*')
+          .eq('chantier_id', newChantier.id)
+          .maybeSingle();
+
+        if (createdChannel) {
+          await db.chat_channels.put(createdChannel);
+          notifyChatUpdates();
+        }
+      } catch {
+        // Le canal sera récupéré lors de la prochaine synchro chat
+      }
+    } else if (typeof indexedDB !== 'undefined') {
+      // Mode Démo locale : crée aussi le canal chantier correspondant dans Dexie
+      await db.chat_channels
+        .put({
+          id: generateUUID(),
+          title: newChantier.nom_client,
+          category: 'chantier',
+          chantier_id: newChantier.id,
+          is_archived: newChantier.statut === 'termine',
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .then(() => notifyChatUpdates())
+        .catch(() => {});
+    }
+
     return { ok: true, data: newChantier };
   } catch (err: unknown) {
     return {
@@ -153,6 +187,45 @@ export async function updateChantier(
     }
 
     await db.chantiers.update(chantierId, updatedData);
+
+    let syncedRemoteChannel = false;
+    if (mode.kind === 'online_jwt') {
+      try {
+        const { data: updatedChannel } = await supabase
+          .from('chat_channels')
+          .select('*')
+          .eq('chantier_id', chantierId)
+          .maybeSingle();
+
+        if (updatedChannel) {
+          await db.chat_channels.put(updatedChannel);
+          syncedRemoteChannel = true;
+          notifyChatUpdates();
+        }
+      } catch {
+        // Fallback local ci-dessous
+      }
+    }
+
+    if (!syncedRemoteChannel && typeof indexedDB !== 'undefined') {
+      try {
+        const existingChannel = await db.chat_channels
+          .where('chantier_id')
+          .equals(chantierId)
+          .first();
+        if (existingChannel) {
+          await db.chat_channels.update(existingChannel.id, {
+            ...(updatedData.nom_client ? { title: updatedData.nom_client } : {}),
+            is_archived: updatedData.statut === 'termine',
+            updated_at: new Date().toISOString(),
+          });
+          notifyChatUpdates();
+        }
+      } catch {
+        // Ignore si Dexie indisponible
+      }
+    }
+
     return { ok: true };
   } catch (err: unknown) {
     return {
@@ -187,6 +260,43 @@ export async function updateChantierStatut(
     }
 
     await db.chantiers.update(chantierId, { statut });
+
+    let syncedRemoteChannel = false;
+    if (mode.kind === 'online_jwt') {
+      try {
+        const { data: updatedChannel } = await supabase
+          .from('chat_channels')
+          .select('*')
+          .eq('chantier_id', chantierId)
+          .maybeSingle();
+
+        if (updatedChannel) {
+          await db.chat_channels.put(updatedChannel);
+          syncedRemoteChannel = true;
+          notifyChatUpdates();
+        }
+      } catch {
+        // Fallback local ci-dessous
+      }
+    }
+
+    if (!syncedRemoteChannel && typeof indexedDB !== 'undefined') {
+      try {
+        const existingChannel = await db.chat_channels
+          .where('chantier_id')
+          .equals(chantierId)
+          .first();
+        if (existingChannel) {
+          await db.chat_channels.update(existingChannel.id, {
+            is_archived: statut === 'termine',
+            updated_at: new Date().toISOString(),
+          });
+          notifyChatUpdates();
+        }
+      } catch {
+        // Ignore si Dexie indisponible
+      }
+    }
     return { ok: true };
   } catch (err: unknown) {
     return {

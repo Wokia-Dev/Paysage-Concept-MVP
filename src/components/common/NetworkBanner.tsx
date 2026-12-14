@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { syncEngine } from '../../lib/sync';
 import { db } from '../../lib/db';
+import { subscribeChatUpdates } from '../../lib/chatService';
 import { RefreshCw, Wifi, WifiOff } from 'lucide-react';
 
 export function NetworkBanner() {
@@ -10,57 +11,55 @@ export function NetworkBanner() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
 
-  const updateCounts = async () => {
+  const updateCounts = useCallback(async () => {
     try {
-      const count = await db.pointages.filter((pt) => !pt.synced).count();
-      setPendingCount(count);
+      const [pointagesPending, messagesPending] = await Promise.all([
+        db.pointages.filter((pt) => !pt.synced).count(),
+        db.chat_messages.filter((msg) => !msg.synced).count(),
+      ]);
+      setPendingCount(pointagesPending + messagesPending);
     } catch {
       // Ignore
     }
-  };
+  }, []);
 
   useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
-      updateCounts();
+      void updateCounts();
     };
     const handleOffline = () => {
       setIsOnline(false);
-      updateCounts();
+      void updateCounts();
     };
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
     let isMounted = true;
-    db.pointages
-      .filter((pt) => !pt.synced)
-      .count()
-      .then((count) => {
-        if (isMounted) setPendingCount(count);
-      })
-      .catch(() => {});
+    const refresh = () => {
+      if (!isMounted) return;
+      void updateCounts();
+    };
 
-    const unsub = syncEngine.subscribe(() => {
+    refresh();
+
+    const unsubSync = syncEngine.subscribe(() => {
       const status = syncEngine.getStatus();
       setIsSyncing(status.isSyncing);
       setIsOnline(status.isOnline);
-      db.pointages
-        .filter((pt) => !pt.synced)
-        .count()
-        .then((count) => {
-          if (isMounted) setPendingCount(count);
-        })
-        .catch(() => {});
+      refresh();
     });
+    const unsubChat = subscribeChatUpdates(refresh);
 
     return () => {
       isMounted = false;
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
-      unsub();
+      unsubSync();
+      unsubChat();
     };
-  }, []);
+  }, [updateCounts]);
 
   const handleManualSync = async () => {
     if (!isOnline || isSyncing) return;
@@ -95,7 +94,7 @@ export function NetworkBanner() {
         )}
       </div>
 
-      {/* Pointages en attente de synchro */}
+      {/* Éléments en attente de synchro */}
       {pendingCount > 0 && (
         <button
           type="button"
@@ -106,7 +105,7 @@ export function NetworkBanner() {
               ? 'bg-terracotta/10 text-terracotta border border-terracotta/30 hover:bg-terracotta/20 cursor-pointer dark:bg-terracotta/20 dark:text-[#F0A07E] dark:border-terracotta/40 dark:hover:bg-terracotta/30'
               : 'bg-sable/70 text-foret/70 border border-sable dark:bg-[#263A37] dark:text-[#B8C7C2] dark:border-[#354F4C]'
           }`}
-          title={isOnline ? 'Cliquer pour synchroniser immédiatement' : 'Pointages stockés localement'}
+          title={isOnline ? 'Cliquer pour synchroniser immédiatement' : 'Éléments stockés localement'}
         >
           <RefreshCw className={`w-3 h-3 ${isSyncing ? 'animate-spin text-terracotta dark:text-[#F0A07E]' : ''}`} />
           <span>{pendingCount} en attente</span>

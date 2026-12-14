@@ -30,8 +30,13 @@ describe('E2E Navigation & App Shell (R2)', () => {
     it('verifies Chat tab supports unread badge notification', () => {
       assert.match(
         bottomNavContent,
-        /badge:\s*(['"][^'"]+['"]|\d+)/,
-        'BottomNav must support an unread badge indicator on tab items'
+        /useChatUnreadCount/,
+        'BottomNav must connect unread badge to useChatUnreadCount'
+      );
+      assert.match(
+        bottomNavContent,
+        /badge:\s*chatBadge/,
+        'BottomNav must pass dynamic chatBadge to Chat tab'
       );
       assert.match(
         bottomNavContent,
