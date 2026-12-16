@@ -91,7 +91,6 @@ Paysage-Concept-MVP/
     │   │   ├── ChantierAssignModal.tsx    # Modale assignation ouvriers sur le catalogue
     │   │   ├── ChantierTeamSection.tsx    # Liste équipe affectée sur la fiche chantier
     │   │   ├── ChantierDocumentsSection.tsx # Documents & plans partagés du chantier (Supabase Storage + suppression contrôlée)
-    │   │   ├── ChantierDocumentRow.tsx    # Ligne document avec ouverture et confirmation suppression 48px
     │   │   ├── ChantierDocumentUploadModal.tsx # Modale d'upload fichier avec nom personnalisé (20 Mo max)
     │   │   └── ChantierSupervisorPanel.tsx  # Pilotage statut & affectations sur ChantierDetail
     │   ├── home/
