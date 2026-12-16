@@ -32,10 +32,13 @@ import {
   shiftAnalyticsRefDate,
 } from '../lib/hoursAnalytics.ts';
 import {
+  assignChantierColors,
+  buildMonthWeekRows,
   generateMonthGridDays,
   generateWeekDays,
   getMissionsForDate,
   getRelativeWeekLabel,
+  getShortChantierLabel,
 } from '../lib/planningUtils.ts';
 import {
   createChantier,
@@ -335,6 +338,84 @@ describe('Refactored Pure Modules & Services Unit Tests', () => {
           }),
       });
       assert.equal(gridAug2026.length, 42);
+    });
+
+    it('builds continuous multi-day month bars, ISO week numbers, lane packing and overflow counts', () => {
+      const monthChantiers: Chantier[] = [
+        { id: 'c1', nom_client: 'Villa Laurent - Jardin Zen', adresse: 'A1', statut: 'en_cours' },
+        { id: 'c2', nom_client: 'Résidence Les Cèdres - Taille', adresse: 'A2', statut: 'en_cours' },
+        { id: 'c3', nom_client: 'Domaine Beauvallon', adresse: 'A3', statut: 'en_attente' },
+        { id: 'c4', nom_client: 'Parc Techlid - Pavage', adresse: 'A4', statut: 'en_cours' },
+        { id: 'c5', nom_client: 'Jardin Fontaine', adresse: 'A5', statut: 'termine' },
+      ];
+
+      assert.equal(getShortChantierLabel('Villa Laurent - Jardin Zen'), 'Villa Laurent');
+      assert.equal(getShortChantierLabel('Domaine Beauvallon'), 'Domaine Beauvallon');
+
+      const colorMap = assignChantierColors(monthChantiers);
+      assert.equal(new Set(Array.from(colorMap.values()).map((c) => c.id)).size, 5);
+
+      const monthAffectations: Affectation[] = [
+        // c1 spans Mon 2026-10-05 -> Fri 2026-10-09 (5 days) AND continues from Sun 2026-10-04
+        { id: 'm0', chantier_id: 'c1', profile_id: 'u1', date_intervention: '2026-10-04' },
+        { id: 'm1', chantier_id: 'c1', profile_id: 'u1', date_intervention: '2026-10-05' },
+        { id: 'm2', chantier_id: 'c1', profile_id: 'u1', date_intervention: '2026-10-06' },
+        { id: 'm3', chantier_id: 'c1', profile_id: 'u1', date_intervention: '2026-10-07' },
+        { id: 'm4', chantier_id: 'c1', profile_id: 'u1', date_intervention: '2026-10-08' },
+        { id: 'm5', chantier_id: 'c1', profile_id: 'u1', date_intervention: '2026-10-09' },
+        // c2 has a gap: Mon 2026-10-05 and Wed-Thu 2026-10-07..08
+        { id: 'm6', chantier_id: 'c2', profile_id: 'u2', date_intervention: '2026-10-05' },
+        { id: 'm7', chantier_id: 'c2', profile_id: 'u2', date_intervention: '2026-10-07' },
+        { id: 'm8', chantier_id: 'c2', profile_id: 'u2', date_intervention: '2026-10-08' },
+        // c3, c4, c5 all on Wed 2026-10-07 -> triggers 5 concurrent lanes => 3 visible + overflow on col 2
+        { id: 'm9', chantier_id: 'c3', profile_id: 'u1', date_intervention: '2026-10-07' },
+        { id: 'm10', chantier_id: 'c4', profile_id: 'u2', date_intervention: '2026-10-07' },
+        { id: 'm11', chantier_id: 'c5', profile_id: 'u2', date_intervention: '2026-10-07' },
+      ];
+
+      const getMissions = (dateStr: string) =>
+        getMissionsForDate({
+          dateStr,
+          affectations: monthAffectations,
+          chantiers: monthChantiers,
+          profiles,
+          currentUserId: 'u1',
+          targetFilterProfileId: null,
+        });
+
+      const gridOct2026 = generateMonthGridDays({
+        currentMonthDate: new Date(2026, 9, 1),
+        selectedDate: '2026-10-07',
+        todayStr: '2026-10-07',
+        getMissions,
+      });
+
+      const { weeks, legend } = buildMonthWeekRows({
+        monthGridDays: gridOct2026,
+        getMissions,
+        maxVisibleLanes: 4,
+      });
+
+      assert.equal(weeks.length, gridOct2026.length / 7);
+      // Week 1 (2026-09-28..10-04) has ISO week 40 and c1 continuing to next week
+      assert.equal(weeks[0].weekNumber, 40);
+      assert.equal(weeks[0].lanes[0][0].continuesToNextWeek, true);
+
+      // Week 2 (2026-10-05..10-11) has ISO week 41
+      const week41 = weeks[1];
+      assert.equal(week41.weekNumber, 41);
+      // Longest bar (c1, span 5) is packed first in lane 0 with continuesFromPrevWeek = true
+      assert.equal(week41.lanes[0][0].chantier.id, 'c1');
+      assert.equal(week41.lanes[0][0].span, 5);
+      assert.equal(week41.lanes[0][0].continuesFromPrevWeek, true);
+      // 5 concurrent chantiers on col 2 (Wed Oct 7) -> capped at 3 visible lanes + overflow 2
+      assert.equal(week41.lanes.length, 3);
+      assert.equal(week41.overflowByCol[2], 2);
+      assert.equal(week41.overflowByCol[0], 0);
+
+      // Legend ordered by daysCount descending (c1 has 6 days)
+      assert.equal(legend[0].chantier.id, 'c1');
+      assert.equal(legend[0].daysCount, 6);
     });
   });
 

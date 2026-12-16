@@ -39,6 +39,8 @@ export function readPlanningBundle(): string {
     'src/components/planning/PlanningDayView.tsx',
     'src/components/planning/PlanningWeekView.tsx',
     'src/components/planning/PlanningMonthView.tsx',
+    'src/components/planning/MonthWeekRowItem.tsx',
+    'src/components/planning/MonthMissionQuickModal.tsx',
     'src/components/planning/MemberContactModal.tsx',
   ]);
 }

@@ -137,10 +137,13 @@ export function Planning() {
 
       {planning.viewMode === 'month' && (
         <PlanningMonthView
+          currentUserId={profile?.id}
           selectedDate={planning.selectedDate}
           monthOffset={planning.monthOffset}
           currentMonthLabel={planning.currentMonthLabel}
           monthGridDays={planning.monthGridDays}
+          monthWeeks={planning.monthWeeks}
+          monthLegend={planning.monthLegend}
           selectedDayLabel={planning.selectedDayLabel}
           currentDayMissions={planning.currentDayMissions}
           onPrevMonth={() => planning.setMonthOffset((prev) => prev - 1)}

@@ -9,19 +9,29 @@ import {
   parseMiddayUTC,
 } from '../lib/dates';
 import {
+  buildMonthWeekRows,
   generateMonthGridDays,
   generateWeekDays,
   getMissionsForDate as computeMissionsForDate,
   getRelativeWeekLabel,
   type DayItem,
+  type MonthChantierLegendItem,
   type MonthGridDay,
+  type MonthWeekRow,
   type PlanningMission,
   type ViewMode,
 } from '../lib/planningUtils';
 import type { Affectation, Chantier, Profile } from '../types/database';
 import { isSupervisorRole } from '../lib/formatters';
 
-export type { ViewMode, DayItem, MonthGridDay, PlanningMission };
+export type {
+  ViewMode,
+  DayItem,
+  MonthGridDay,
+  MonthWeekRow,
+  MonthChantierLegendItem,
+  PlanningMission,
+};
 
 export function usePlanningData(profile: Profile | null) {
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayDateString(0));
@@ -177,6 +187,15 @@ export function usePlanningData(profile: Profile | null) {
     [currentMonthDate, getMissionsForDate, selectedDate]
   );
 
+  const monthCalendarData = useMemo(
+    () =>
+      buildMonthWeekRows({
+        monthGridDays,
+        getMissions: getMissionsForDate,
+      }),
+    [monthGridDays, getMissionsForDate]
+  );
+
   return {
     selectedDate,
     weekAnchorDate,
@@ -196,6 +215,8 @@ export function usePlanningData(profile: Profile | null) {
     selectedDayLabel,
     currentMonthLabel,
     monthGridDays,
+    monthWeeks: monthCalendarData.weeks,
+    monthLegend: monthCalendarData.legend,
     syncMonthWithDate,
     handleSelectDate,
     handleJumpToday,
