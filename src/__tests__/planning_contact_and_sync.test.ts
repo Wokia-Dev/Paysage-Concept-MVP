@@ -312,15 +312,20 @@ describe('Planning Contact, Week Sync & Simplification Improvements', () => {
         /Hors ligne dispo/i,
         'ChantierDetail must remove "Hors ligne dispo" pill'
       );
-      assert.match(
+      assert.doesNotMatch(
         chantierDetailContent,
         /Plan d'aménagement\.pdf/,
-        'Must retain Plan d\'aménagement.pdf title'
+        'Static Plan d\'aménagement.pdf template must be removed'
+      );
+      assert.doesNotMatch(
+        chantierDetailContent,
+        /Devis signé\.pdf/,
+        'Static Devis signé.pdf template must be removed'
       );
       assert.match(
         chantierDetailContent,
-        /Devis signé\.pdf/,
-        'Must retain Devis signé.pdf title'
+        /documents\.map/,
+        'Must render dynamic documents list instead of static templates'
       );
     });
   });

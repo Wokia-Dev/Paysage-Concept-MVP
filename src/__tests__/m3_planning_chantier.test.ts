@@ -140,11 +140,11 @@ describe('Milestone 3: Planning & Fiche Chantier Visual Redesign (R5)', () => {
   });
 
   describe('Fiche Chantier View Redesign (R5 - ChantierDetail.tsx)', () => {
-    it('strictly enforces typographic layout without photo banners, gallery grids, or file uploads', () => {
-      assert.doesNotMatch(
+    it('enforces controlled document upload without photo gallery grids or camera capture', () => {
+      assert.match(
         chantierDetailContent,
-        /<input[^>]+type=["']file["']/i,
-        'Job site file upload inputs are deferred and strictly prohibited'
+        /ACCEPT_CHANTIER_DOCUMENT_EXTENSIONS/,
+        'Job site document upload must restrict accepted extensions'
       );
       assert.doesNotMatch(
         chantierDetailContent,
@@ -200,21 +200,26 @@ describe('Milestone 3: Planning & Fiche Chantier Visual Redesign (R5)', () => {
       );
     });
 
-    it('renders Documents section with Terracotta PDF badge cards', () => {
+    it('renders Documents section with Terracotta badge cards and real Supabase document management', () => {
       assert.match(
         chantierDetailContent,
-        /Plan d'aménagement\.pdf/,
-        'Documents section must include Plan d\'aménagement.pdf card'
+        /Documents &amp; Plans du chantier|Documents & Plans du chantier/,
+        'Documents section must render its title'
       );
-      assert.match(
+      assert.doesNotMatch(
         chantierDetailContent,
-        /Devis signé\.pdf/,
-        'Documents section must include Devis signé.pdf card'
+        /Plan d'aménagement\.pdf|Devis signé\.pdf/,
+        'Static DCP template cards must be replaced by dynamic chantier documents'
       );
       assert.match(
         chantierDetailContent,
         /bg-terracotta/,
-        'Documents section must feature Terracotta PDF badge icon'
+        'Documents section must feature Terracotta document badge icon'
+      );
+      assert.match(
+        chantierDetailContent,
+        /onUpload/,
+        'Documents section must support uploading new documents'
       );
     });
 

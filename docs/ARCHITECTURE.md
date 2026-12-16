@@ -19,9 +19,11 @@ Paysage-Concept-MVP/
 ├── eslint.config.js                  # ESLint flat config (js, typescript-eslint, react-hooks, react-refresh)
 ├── supabase/
 │   ├── README.md                     # Procédure manuelle d'application SQL et vérification RLS
-│   └── migrations/
-│       ├── 20261028_refactor_pointages_declaratif.sql  # Recréation table pointages (UNIQUE(profile_id,date), checks, trigger, RLS)
-│       └── 20261111_add_time_ranges_to_pointages.sql   # Ajout colonnes heure_debut TIME, heure_fin TIME
+│   ├── migrations/
+│   │   ├── 20261028_refactor_pointages_declaratif.sql  # Recréation table pointages (UNIQUE(profile_id,date), checks, trigger, RLS)
+│   │   ├── 20261111_add_time_ranges_to_pointages.sql   # Ajout colonnes heure_debut TIME, heure_fin TIME
+│   │   └── 20261216_chantier_documents.sql             # Table chantier_documents + bucket Storage privé + RLS
+│   └── DOCUMENTS_MIGRATION.md                          # Guide SQL d'installation Supabase Storage documents chantier
 ├── supabase_clean_seed.sql           # Script SQL reset + seed 5 utilisateurs auth, 4 chantiers, affectations J/J+1
 ├── public/                           # Assets statiques servis à la racine (et précachés par Workbox)
 │   ├── hero-paysage.jpg              # Image d'arrière-plan du header Home.tsx
@@ -48,9 +50,11 @@ Paysage-Concept-MVP/
     │   └── useTheme.ts               # Hook d'accès sécurisé au contexte ThemeContext
     ├── lib/
     │   ├── supabase.ts               # Client Supabase (import.meta.env protégé pour Node + fallback)
-    │   ├── db.ts                     # Base IndexedDB Dexie v2 (PaysageConceptDB) + seed initial (profils, chantiers, affectations, exemples)
+    │   ├── db.ts                     # Base IndexedDB Dexie v4 (PaysageConceptDB) + seed initial (profils, chantiers, affectations, chat, documents)
     │   ├── sync.ts                   # SyncEngine singleton : saveDailyPointage, syncPendingPointages (UPSERT), pullRemoteData, pub/sub
     │   ├── chantiersService.ts       # Mutations chantiers & affectations (validation Supabase JWT + remontée erreurs explicites + Dexie)
+    │   ├── chantierDocumentsUtils.ts # Validation pure, formats autorisés (20 Mo max), permissions suppression & formatage taille
+    │   ├── chantierDocumentsService.ts # Upload/suppression/URL signée Supabase Storage + cache Dexie isolé du mode Démo
     │   ├── hours.ts                  # Règles métier pures : plages horaires, amplitude, durée nette, heures sup auto, validation, agrégats, localStorage
     │   ├── hoursAnalytics.ts         # Calculs purs période Semaine/Mois, KPI et barres SVG
     │   ├── planningUtils.ts          # Calculs purs grilles mois, semaines, filtrage missions et présence équipe
@@ -86,7 +90,9 @@ Paysage-Concept-MVP/
     │   │   ├── ChantierFormModal.tsx      # Modale création / édition chantier
     │   │   ├── ChantierAssignModal.tsx    # Modale assignation ouvriers sur le catalogue
     │   │   ├── ChantierTeamSection.tsx    # Liste équipe affectée sur la fiche chantier
-    │   │   ├── ChantierDocumentsSection.tsx # Section documents PDF mockés (typographique)
+    │   │   ├── ChantierDocumentsSection.tsx # Documents & plans partagés du chantier (Supabase Storage + suppression contrôlée)
+    │   │   ├── ChantierDocumentRow.tsx    # Ligne document avec ouverture et confirmation suppression 48px
+    │   │   ├── ChantierDocumentUploadModal.tsx # Modale d'upload fichier avec nom personnalisé (20 Mo max)
     │   │   └── ChantierSupervisorPanel.tsx  # Pilotage statut & affectations sur ChantierDetail
     │   ├── home/
     │   │   ├── HomeHeader.tsx             # En-tête biophilique avec météo, rôle et bandeau hebdomadaire

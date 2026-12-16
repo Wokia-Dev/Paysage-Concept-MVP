@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { Chantier, Affectation, Profile, PointageLocal } from '../types/database';
+import type { Chantier, Affectation, Profile, PointageLocal, ChantierDocument } from '../types/database';
 import type {
   ChatChannelMemberRecord,
   ChatChannelRecord,
@@ -19,6 +19,7 @@ export class PaysageDatabase extends Dexie {
   chat_channels!: Table<ChatChannelRecord, string>;
   chat_messages!: Table<ChatMessageRecord, string>;
   chat_channel_members!: Table<ChatChannelMemberRecord, string>;
+  chantier_documents!: Table<ChantierDocument, string>;
 
   constructor() {
     super('PaysageConceptDB');
@@ -48,6 +49,17 @@ export class PaysageDatabase extends Dexie {
       chat_channels: 'id, category, chantier_id',
       chat_messages: 'id, channel_id, sender_id, created_at, [channel_id+created_at], synced',
       chat_channel_members: 'id, channel_id, profile_id, [channel_id+profile_id]',
+    });
+
+    this.version(4).stores({
+      pointages: 'id, profile_id, chantier_id, date, [profile_id+date], synchronise_le, synced',
+      chantiers: 'id, statut',
+      affectations: 'id, chantier_id, profile_id, date_intervention',
+      profiles: 'id, role',
+      chat_channels: 'id, category, chantier_id',
+      chat_messages: 'id, channel_id, sender_id, created_at, [channel_id+created_at], synced',
+      chat_channel_members: 'id, channel_id, profile_id, [channel_id+profile_id]',
+      chantier_documents: 'id, chantier_id, uploaded_by, created_at, [chantier_id+created_at]',
     });
   }
 }
@@ -403,6 +415,10 @@ export async function ensureSeedData() {
       if (syncedMsgs.length > 0) {
         await db.chat_messages.bulkDelete(syncedMsgs);
       }
+      // Isole le cache local des documents chantier lors du passage en mode Démo
+      if (typeof indexedDB !== 'undefined') {
+        await db.chantier_documents.clear().catch(() => {});
+      }
     }
 
     const chatSeed = generateDemoChatSeed();
@@ -445,6 +461,9 @@ export async function reseedDatabase() {
   await db.chat_messages.clear();
   await db.chat_channel_members.clear();
   await db.chat_channels.clear();
+  if (typeof indexedDB !== 'undefined') {
+    await db.chantier_documents.clear().catch(() => {});
+  }
 
   const chatSeed = generateDemoChatSeed();
   await db.chantiers.bulkPut(INITIAL_CHANTIERS);

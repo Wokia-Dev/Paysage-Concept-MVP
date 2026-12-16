@@ -67,3 +67,16 @@ export interface PointageLocal {
   created_at?: string;
   updated_at?: string;
 }
+
+export interface ChantierDocument {
+  id: string;
+  chantier_id: string;
+  uploaded_by: string;
+  uploader_name?: string | null;
+  name: string;
+  file_name: string;
+  storage_path: string;
+  mime_type: string;
+  size_bytes: number;
+  created_at: string;
+}

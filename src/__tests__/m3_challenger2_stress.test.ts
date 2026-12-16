@@ -34,11 +34,11 @@ describe('Milestone 3 Empirical Adversarial Stress Harness (Challenger 2)', () =
       );
     });
 
-    it('verifies 100% absence of file upload dropzones and <input type="file">', () => {
-      assert.doesNotMatch(
+    it('verifies Planning has no file upload inputs and ChantierDetail uses controlled document uploads', () => {
+      assert.match(
         chantierDetailContent,
-        /<input[^>]+type=["']file["']/i,
-        'ChantierDetail.tsx must NOT contain <input type="file">'
+        /ACCEPT_CHANTIER_DOCUMENT_EXTENSIONS/,
+        'ChantierDetail must restrict uploaded documents via ACCEPT_CHANTIER_DOCUMENT_EXTENSIONS'
       );
       assert.doesNotMatch(
         planningContent,
@@ -48,7 +48,7 @@ describe('Milestone 3 Empirical Adversarial Stress Harness (Challenger 2)', () =
       assert.doesNotMatch(
         chantierDetailContent,
         /accept=["']image/i,
-        'ChantierDetail.tsx must NOT accept image uploads'
+        'ChantierDetail.tsx must NOT accept arbitrary image/* uploads'
       );
       assert.doesNotMatch(
         chantierDetailContent,
@@ -101,26 +101,21 @@ describe('Milestone 3 Empirical Adversarial Stress Harness (Challenger 2)', () =
       );
     });
 
-    it('verifies Documents section in ChantierDetail consists of typographic badge cards with no upload trigger', () => {
-      assert.match(
+    it('verifies Documents section in ChantierDetail replaces static templates with Supabase Storage upload/delete', () => {
+      assert.doesNotMatch(
         chantierDetailContent,
-        /Plan d'aménagement\.pdf/,
-        'Documents section must include Plan d\'aménagement.pdf card'
-      );
-      assert.match(
-        chantierDetailContent,
-        /Devis signé\.pdf/,
-        'Documents section must include Devis signé.pdf card'
+        /Plan d'aménagement\.pdf|Devis signé\.pdf/,
+        'Static mock document templates must be replaced by dynamic documents'
       );
       assert.match(
         chantierDetailContent,
         /bg-terracotta[\s\S]*?FileText|FileText[\s\S]*?bg-terracotta/,
         'Document cards must feature Terracotta badge icon'
       );
-      assert.doesNotMatch(
+      assert.match(
         chantierDetailContent,
-        /Ajouter un document|Uploader un document|Téléverser/i,
-        'Documents section must not provide an upload trigger'
+        /Ajouter un document/,
+        'Documents section must provide an upload modal for adding documents'
       );
     });
   });

@@ -545,11 +545,11 @@ describe('Tier 5 Adversarial Coverage Hardening (Challenger 1)', () => {
       }
     });
 
-    it('verifies Fiche Chantier strictly excludes photo uploads and media capture inputs', () => {
-      assert.doesNotMatch(
+    it('verifies Fiche Chantier replaces static templates with controlled document upload and excludes camera capture', () => {
+      assert.match(
         chantierDetailContent,
-        /<input[^>]+type=["']file["']/i,
-        'ChantierDetail must not contain file upload inputs (deferred)'
+        /ACCEPT_CHANTIER_DOCUMENT_EXTENSIONS/,
+        'ChantierDetail must constrain uploaded files to allowed document/plan extensions'
       );
       assert.doesNotMatch(
         chantierDetailContent,
@@ -557,16 +557,16 @@ describe('Tier 5 Adversarial Coverage Hardening (Challenger 1)', () => {
         'ChantierDetail must not contain camera capture implementations (deferred)'
       );
 
-      // Verifies typographic placeholder cards for future modules
-      assert.match(
+      // Verifies static templates were replaced by real document list
+      assert.doesNotMatch(
         chantierDetailContent,
-        /Plan d'aménagement\.pdf/,
-        'ChantierDetail must render document placeholder card'
+        /Plan d'aménagement\.pdf|Devis signé\.pdf/,
+        'ChantierDetail must no longer render static DCP document templates'
       );
       assert.match(
         chantierDetailContent,
-        /Devis signé\.pdf/,
-        'ChantierDetail must render quote placeholder card'
+        /uploadChantierDocument/,
+        'ChantierDetail must integrate real Supabase document upload service'
       );
       assert.doesNotMatch(
         chantierDetailContent,

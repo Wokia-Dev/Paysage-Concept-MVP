@@ -5,6 +5,7 @@ import type { PointageLocal } from '../types/database';
 import { normalizeTimeString } from './hours.ts';
 import { generateUUID } from './formatters.ts';
 import { pullRemoteChat, syncPendingChatMessages } from './chatService.ts';
+import { pullAllChantierDocuments } from './chantierDocumentsService.ts';
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
@@ -51,11 +52,13 @@ class SyncEngine {
         this.triggerSync().catch(() => {});
         this.pullRemoteData().catch(() => {});
         pullRemoteChat().catch(() => {});
+        pullAllChantierDocuments().catch(() => {});
       });
       // Récupère les données fraîches de Supabase si en ligne (sans injecter de données démo)
       if (navigator.onLine) {
         this.pullRemoteData().catch(() => {});
         pullRemoteChat().catch(() => {});
+        pullAllChantierDocuments().catch(() => {});
       }
     }
   }
@@ -408,6 +411,7 @@ class SyncEngine {
     const pointagesResult = await this.syncPendingPointages();
     if (!pointagesResult.requiresRealAuth) {
       await pullRemoteChat().catch(() => {});
+      await pullAllChantierDocuments().catch(() => {});
     }
     await syncPendingChatMessages().catch(() => {});
     this.notify();

@@ -20,8 +20,8 @@ import { ChantierSupervisorPanel } from '../components/chantiers/ChantierSupervi
 export function ChantierDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { profile } = useAuth();
-  const detail = useChantierDetail(id, profile);
+  const { profile, isDemo, isOnline } = useAuth();
+  const detail = useChantierDetail(id, profile, { isDemo, isOnline });
 
   if (detail.loading) {
     return (
@@ -174,7 +174,25 @@ export function ChantierDetail() {
       />
 
       {/* Section Documents */}
-      <ChantierDocumentsSection />
+      <ChantierDocumentsSection
+        documents={detail.documents}
+        loading={detail.documentsLoading}
+        documentsError={detail.documentsError}
+        requiresAuth={detail.documentsRequiresAuth}
+        currentUserId={profile?.id}
+        currentUserRole={profile?.role}
+        isDemo={isDemo}
+        isOnline={isOnline}
+        uploading={detail.uploadingDocument}
+        deletingId={detail.deletingDocumentId}
+        openingId={detail.openingDocumentId}
+        fallbackLink={detail.documentFallbackLink}
+        onUpload={detail.handleUploadDocument}
+        onDelete={detail.handleDeleteDocument}
+        onOpen={detail.handleOpenDocument}
+        onClearFallbackLink={detail.clearDocumentFallbackLink}
+        onBlockedAction={detail.handleBlockedDocumentAction}
+      />
 
       {/* Descriptif des travaux */}
       <div className="bg-white dark:bg-[#172322] rounded-3xl p-5 border border-sable/80 dark:border-[#2A3F3C] shadow-soft space-y-2">

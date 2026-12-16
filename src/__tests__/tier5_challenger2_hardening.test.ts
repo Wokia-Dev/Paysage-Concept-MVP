@@ -674,24 +674,34 @@ describe('Tier 5 Independent Adversarial Coverage Hardening (Challenger 2)', () 
       );
     });
 
-    it('guarantees zero file upload inputs in ChantierDetail.tsx', () => {
-      assert.doesNotMatch(
+    it('guards file upload input in ChantierDetail with strict format and size limits', () => {
+      assert.match(
         chantierDetailContent,
-        /<input[^>]*type=['"]file['"]/i,
-        'ChantierDetail must not contain file inputs (deferred module)'
+        /accept=\{ACCEPT_CHANTIER_DOCUMENT_EXTENSIONS\}/,
+        'Document upload input must enforce allowed extensions'
+      );
+      assert.match(
+        chantierDetailContent,
+        /MAX_CHANTIER_DOCUMENT_SIZE_BYTES/,
+        'Document upload must enforce 20 Mo size limit'
       );
     });
 
-    it('verifies typographic document and photo placeholder cards in ChantierDetail', () => {
-      assert.match(
+    it('verifies dynamic document cards replace static placeholders in ChantierDetail', () => {
+      assert.doesNotMatch(
         chantierDetailContent,
         /Plan d'aménagement\.pdf/,
-        'Must display Plan daménagement.pdf placeholder'
+        'Static Plan d\'aménagement.pdf placeholder must be removed'
+      );
+      assert.doesNotMatch(
+        chantierDetailContent,
+        /Devis signé\.pdf/,
+        'Static Devis signé.pdf placeholder must be removed'
       );
       assert.match(
         chantierDetailContent,
-        /Devis signé\.pdf/,
-        'Must display Devis signé.pdf placeholder'
+        /documents\.map/,
+        'ChantierDetail must render dynamic documents from Supabase/Dexie'
       );
       assert.doesNotMatch(
         chantierDetailContent,

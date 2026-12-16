@@ -495,11 +495,11 @@ describe('Milestone 3 Adversarial Stress Suite (Challenger 1)', () => {
       );
     });
 
-    it('verifies ChantierDetail has zero file upload inputs or camera hooks', () => {
-      assert.doesNotMatch(
+    it('verifies ChantierDetail restricts file inputs to allowed documents and has zero camera hooks', () => {
+      assert.match(
         chantierDetailContent,
-        /<input[^>]+type=["']file["']/i,
-        'ChantierDetail must not render file inputs'
+        /accept=\{ACCEPT_CHANTIER_DOCUMENT_EXTENSIONS\}/,
+        'ChantierDetail document upload input must restrict accepted formats'
       );
       assert.doesNotMatch(
         chantierDetailContent,
@@ -521,20 +521,20 @@ describe('Milestone 3 Adversarial Stress Suite (Challenger 1)', () => {
       );
     });
 
-    it('confirms typographic document placeholders with Terracotta badges are present', () => {
-      assert.match(
+    it('confirms dynamic document cards with Terracotta badges replace static templates', () => {
+      assert.doesNotMatch(
         chantierDetailContent,
         /Plan d'aménagement\.pdf/,
-        'Must render Plan d\'aménagement.pdf card'
+        'Static Plan d\'aménagement.pdf template must be removed'
       );
-      assert.match(
+      assert.doesNotMatch(
         chantierDetailContent,
         /Devis signé\.pdf/,
-        'Must render Devis signé.pdf card'
+        'Static Devis signé.pdf template must be removed'
       );
       assert.match(
         chantierDetailContent,
-        /bg-terracotta.*?text-white/,
+        /bg-terracotta/,
         'Must style document badge with Terracotta color'
       );
       assert.doesNotMatch(

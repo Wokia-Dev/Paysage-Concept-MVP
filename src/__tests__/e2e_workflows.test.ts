@@ -42,16 +42,21 @@ describe('E2E Real-World Field Landscaper Workflows & Cross-Feature Integration 
       );
     });
 
-    it('verifies Fiche Chantier excludes photo gallery grids and camera upload UI per scope', () => {
-      assert.doesNotMatch(
+    it('verifies Fiche Chantier replaces static templates with controlled document upload and excludes camera capture', () => {
+      assert.match(
         chantierDetailContent,
-        /<input[^>]+type=["']file["']/i,
-        'Photo file upload inputs are deferred and must not exist in ChantierDetail'
+        /ACCEPT_CHANTIER_DOCUMENT_EXTENSIONS/,
+        'Document upload must restrict accepted file formats via ACCEPT_CHANTIER_DOCUMENT_EXTENSIONS'
       );
       assert.doesNotMatch(
         chantierDetailContent,
         /useCamera|capturePhoto/i,
         'Camera capture functions are deferred and must not exist in ChantierDetail'
+      );
+      assert.doesNotMatch(
+        chantierDetailContent,
+        /Plan d'aménagement\.pdf|Devis signé\.pdf/,
+        'Static mock document templates must be replaced by real Supabase documents'
       );
     });
 

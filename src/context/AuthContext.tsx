@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { db, INITIAL_PROFILES, ensureSeedData } from '../lib/db';
 import { syncEngine } from '../lib/sync';
 import { pullRemoteChat } from '../lib/chatService';
+import { pullAllChantierDocuments } from '../lib/chantierDocumentsService';
 import type { Profile, UserRole } from '../types/database';
 import { AuthContext } from './auth-context-base';
 
@@ -71,10 +72,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               setProfile(remoteProfile);
             }
 
-            // Récupère les chantiers, affectations, pointages et messagerie depuis Supabase
+            // Récupère les chantiers, affectations, pointages, messagerie et documents depuis Supabase
             await syncEngine.pullRemoteData();
             await syncEngine.triggerSync();
             await pullRemoteChat();
+            await pullAllChantierDocuments();
           } else if (!savedProfileId) {
             setProfile(null);
           }
@@ -122,9 +124,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem(LOCAL_STORAGE_IS_DEMO_KEY);
         setIsDemo(false);
         setProfile(userProfile);
-        // Téléchargement immédiat et réconciliation de tous les chantiers, affectations, pointages et messagerie de Supabase
+        // Téléchargement immédiat et réconciliation de tous les chantiers, affectations, pointages, messagerie et documents de Supabase
         await syncEngine.pullRemoteData().catch(console.error);
         await pullRemoteChat().catch(console.error);
+        await pullAllChantierDocuments().catch(console.error);
         return { success: true };
       }
 
@@ -139,6 +142,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Connexion rapide démo (pour tests instantanés ouvrier / chef d'équipe)
   const loginDemo = async (targetRole: UserRole, targetId?: string): Promise<void> => {
+    // Active le marqueur Démo et purge la session JWT locale AVANT de vider le cache
+    // afin d'éviter toute écriture concurrente de données distantes dans Dexie.
+    localStorage.setItem(LOCAL_STORAGE_IS_DEMO_KEY, 'true');
+    setIsDemo(true);
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+    if (typeof indexedDB !== 'undefined') {
+      await db.chantier_documents.clear().catch(() => {});
+    }
     await ensureSeedData();
 
     const matched = targetId
@@ -146,8 +157,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       : INITIAL_PROFILES.find((p) => p.role === targetRole) || INITIAL_PROFILES[0];
     await db.profiles.put(matched);
     localStorage.setItem(LOCAL_STORAGE_ACTIVE_PROFILE_KEY, matched.id);
-    localStorage.setItem(LOCAL_STORAGE_IS_DEMO_KEY, 'true');
-    setIsDemo(true);
     setProfile(matched);
   };
 
@@ -157,6 +166,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await supabase.auth.signOut().catch(() => {});
       }
     } finally {
+      if (typeof indexedDB !== 'undefined') {
+        await db.chantier_documents.clear().catch(() => {});
+      }
       localStorage.removeItem(LOCAL_STORAGE_ACTIVE_PROFILE_KEY);
       localStorage.removeItem(LOCAL_STORAGE_IS_DEMO_KEY);
       setIsDemo(false);
