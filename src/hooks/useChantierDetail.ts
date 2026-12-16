@@ -107,7 +107,7 @@ export function useChantierDetail(
         const chantierAffs = globalAffs.filter((a) => a.chantier_id === id);
         setChantier(found);
         setAffectations(chantierAffs);
-        setAllProfiles(allProfs);
+        setAllProfiles(allProfs.filter((p) => p.is_active !== false));
 
         const dayAffs = chantierAffs.filter((a) => a.date_intervention === targetDate);
         const profileIds = Array.from(new Set(dayAffs.map((a) => a.profile_id)));

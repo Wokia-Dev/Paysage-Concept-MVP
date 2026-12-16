@@ -78,6 +78,13 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg}'],
+          globIgnores: [
+            '**/node_modules/**/*',
+            'sw.js',
+            'workbox-*.js',
+            '**/AdminPortal-*.js',
+            '**/AdminPortal-*.css',
+          ],
           navigateFallbackDenylist: [/\/supabase-proxy\//],
         },
       }),

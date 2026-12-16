@@ -74,6 +74,8 @@ export const INITIAL_PROFILES: Profile[] = [
     role: 'ouvrier',
     telephone: '06 12 34 56 78',
     email: 'jean.dupont@paysageconcept.fr',
+    heures_contrat_hebdo: 35,
+    is_active: true,
   },
   {
     id: PROFILE_IDS.MARC,
@@ -82,6 +84,8 @@ export const INITIAL_PROFILES: Profile[] = [
     role: 'chef_equipe',
     telephone: '06 98 76 54 32',
     email: 'marc.vasseur@paysageconcept.fr',
+    heures_contrat_hebdo: 39,
+    is_active: true,
   },
   {
     id: PROFILE_IDS.THOMAS,
@@ -90,6 +94,8 @@ export const INITIAL_PROFILES: Profile[] = [
     role: 'ouvrier',
     telephone: '06 45 67 89 01',
     email: 'thomas.bernard@paysageconcept.fr',
+    heures_contrat_hebdo: 35,
+    is_active: true,
   },
   {
     id: PROFILE_IDS.LUCAS,
@@ -98,6 +104,8 @@ export const INITIAL_PROFILES: Profile[] = [
     role: 'apprenti',
     telephone: '06 23 45 67 89',
     email: 'lucas.moreau@paysageconcept.fr',
+    heures_contrat_hebdo: 35,
+    is_active: true,
   },
   {
     id: PROFILE_IDS.ANTOINE,
@@ -106,6 +114,18 @@ export const INITIAL_PROFILES: Profile[] = [
     role: 'stagiaire',
     telephone: '06 34 56 78 90',
     email: 'antoine.petit@paysageconcept.fr',
+    heures_contrat_hebdo: 35,
+    is_active: true,
+  },
+  {
+    id: PROFILE_IDS.ADMIN,
+    nom: 'Martin',
+    prenom: 'Claire',
+    role: 'admin',
+    telephone: '06 10 20 30 40',
+    email: 'claire.martin@paysageconcept.fr',
+    heures_contrat_hebdo: 35,
+    is_active: true,
   },
 ];
 

@@ -79,7 +79,7 @@ export function useChantiersCatalog() {
         db.affectations.toArray(),
       ]);
       setChantiers(chData);
-      setProfiles(prData);
+      setProfiles(prData.filter((p) => p.is_active !== false));
       setAffectations(affData);
     } catch (err) {
       console.error('Erreur chargement chantiers:', err);

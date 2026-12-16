@@ -9,7 +9,11 @@ export interface Profile {
   telephone?: string | null;
   role: UserRole;
   email?: string;
+  heures_contrat_hebdo?: number | null;
+  is_active?: boolean;
+  archived_at?: string | null;
   created_at?: string;
+  updated_at?: string;
 }
 
 export interface Chantier {

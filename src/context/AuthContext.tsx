@@ -48,8 +48,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const savedProfileId = localStorage.getItem(LOCAL_STORAGE_ACTIVE_PROFILE_KEY);
         if (savedProfileId) {
           const cached = await db.profiles.get(savedProfileId);
-          if (cached) {
+          if (cached && cached.is_active !== false) {
             setProfile(cached);
+          } else if (cached && cached.is_active === false) {
+            localStorage.removeItem(LOCAL_STORAGE_ACTIVE_PROFILE_KEY);
+            setProfile(null);
           }
         }
 
@@ -67,6 +70,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               .single();
 
             if (remoteProfile) {
+              if (remoteProfile.is_active === false) {
+                await supabase.auth.signOut().catch(() => {});
+                localStorage.removeItem(LOCAL_STORAGE_ACTIVE_PROFILE_KEY);
+                await db.profiles.put(remoteProfile);
+                setProfile(null);
+                return;
+              }
               await db.profiles.put(remoteProfile);
               localStorage.setItem(LOCAL_STORAGE_ACTIVE_PROFILE_KEY, remoteProfile.id);
               setProfile(remoteProfile);
@@ -110,6 +120,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .select('*')
           .eq('id', data.user.id)
           .single();
+
+        if (remoteProfile && remoteProfile.is_active === false) {
+          await supabase.auth.signOut().catch(() => {});
+          localStorage.removeItem(LOCAL_STORAGE_ACTIVE_PROFILE_KEY);
+          await db.profiles.put(remoteProfile);
+          setProfile(null);
+          return {
+            success: false,
+            error: 'Ce compte salarié a été désactivé/archivé par un administrateur.',
+          };
+        }
 
         const userProfile: Profile = remoteProfile || {
           id: data.user.id,

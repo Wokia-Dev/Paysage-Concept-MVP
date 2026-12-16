@@ -177,7 +177,9 @@ export function useHomeDashboard(profile: Profile | null) {
       }
 
       if (isSupervisorRole(profile.role)) {
-        const teamWorkers = allProfilesData.filter((p) => p.id !== profile.id);
+        const teamWorkers = allProfilesData.filter((p) => p.id !== profile.id).filter(
+          (p) => p.is_active !== false
+        );
         const agg = aggregateTeamDailyStatus(allDayPts, teamWorkers, selectedDateStr);
         setTeamStatuses(agg.statuses);
         setTeamSummary({

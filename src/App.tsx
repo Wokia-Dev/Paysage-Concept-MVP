@@ -1,9 +1,10 @@
 import { Suspense, lazy, type ReactNode } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { useAuth } from './context/useAuth';
 import { isSupervisorRole } from './lib/formatters';
+import { buildRequestedRedirectPath, resolvePostLoginRedirect } from './lib/authRedirect';
 import { AppLayout } from './components/layout/AppLayout';
 import { Home } from './pages/Home';
 import { Loader2 } from 'lucide-react';
@@ -19,6 +20,9 @@ const ChatPreview = lazy(() =>
   import('./pages/ChatPreview').then((m) => ({ default: m.ChatPreview }))
 );
 const Plus = lazy(() => import('./pages/Plus').then((m) => ({ default: m.Plus })));
+const AdminPortal = lazy(() =>
+  import('./pages/AdminPortal').then((m) => ({ default: m.AdminPortal }))
+);
 
 function RouteLoadingFallback() {
   return (
@@ -31,6 +35,7 @@ function RouteLoadingFallback() {
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { profile, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return (
@@ -43,7 +48,14 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   }
 
   if (!profile) {
-    return <Navigate to="/login" replace />;
+    const from = buildRequestedRedirectPath(location);
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={from ? { from } : undefined}
+      />
+    );
   }
 
   return <>{children}</>;
@@ -51,13 +63,14 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 
 function PublicRoute({ children }: { children: ReactNode }) {
   const { profile, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return null;
   }
 
   if (profile) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={resolvePostLoginRedirect(location)} replace />;
   }
 
   return <>{children}</>;
@@ -114,6 +127,18 @@ export default function App() {
                 <Route path="chat" element={<ChatPreview />} />
                 <Route path="plus" element={<Plus />} />
               </Route>
+
+              {/* Portail Gestion & Admin PC (chargé à la demande uniquement) */}
+              <Route
+                path="/admin/*"
+                element={
+                  <ProtectedRoute>
+                    <SupervisorRoute>
+                      <AdminPortal />
+                    </SupervisorRoute>
+                  </ProtectedRoute>
+                }
+              />
 
               {/* Fallback */}
               <Route path="*" element={<Navigate to="/" replace />} />

@@ -11,7 +11,7 @@ interface DemoAccountsPanelProps {
   quickAuthMode: QuickAuthMode;
   onChangeQuickAuthMode: (mode: QuickAuthMode) => void;
   onDemoClick: (
-    roleToUse: 'ouvrier' | 'chef_equipe' | 'apprenti' | 'stagiaire',
+    roleToUse: UserRole,
     specificProfileId?: string,
     specificEmail?: string,
     displayName?: string
@@ -194,6 +194,33 @@ export const DemoAccountsPanel: React.FC<DemoAccountsPanelProps> = ({
               );
             })}
           </div>
+          {isDemoMode && (
+            <button
+              type="button"
+              onClick={() =>
+                onDemoClick(
+                  'admin',
+                  'b6000000-0000-4000-8000-000000000006',
+                  'claire.martin@paysageconcept.fr',
+                  'Claire M. (Admin)'
+                )
+              }
+              disabled={loading}
+              className="w-full min-h-[48px] py-2 px-3 bg-craie hover:bg-sable/40 dark:bg-[#1E2E2C] dark:hover:bg-[#263A37] active:scale-98 border border-sable/70 dark:border-[#304744] rounded-xl flex items-center justify-between text-left transition-all cursor-pointer"
+            >
+              <div>
+                <p className="text-[11px] font-bold text-foret dark:text-[#EDF2F0] leading-tight">
+                  Claire Martin
+                </p>
+                <p className="text-[10px] text-foret/60 dark:text-[#B8C7C2]">
+                  Administration & Comptes (Portail PC)
+                </p>
+              </div>
+              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full border bg-amber-100/90 text-amber-950 border-amber-300 dark:bg-amber-950/75 dark:text-amber-300 dark:border-amber-700/60">
+                Admin Démo
+              </span>
+            </button>
+          )}
         </div>
       </div>
     </>

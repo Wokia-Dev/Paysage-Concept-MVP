@@ -40,6 +40,7 @@ export function Equipe() {
   }, [todayStr]);
 
   const filteredProfiles = profiles.filter((p) => {
+    if (p.is_active === false) return false;
     const matchesRole = filterRole === 'all' || p.role === filterRole;
     const fullName = `${p.prenom} ${p.nom}`.toLowerCase();
     const matchesSearch = fullName.includes(searchQuery.toLowerCase());

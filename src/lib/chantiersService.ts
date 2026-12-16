@@ -17,6 +17,9 @@ export interface ChantierFormInput {
   date_debut?: string;
   date_fin?: string;
   description?: string;
+  contact_client?: string;
+  telephone_client?: string;
+  consignes_securite?: string;
 }
 
 export interface MutationResult<T = undefined> {
@@ -79,6 +82,9 @@ export async function createChantier(
     date_debut: input.date_debut || undefined,
     date_fin: input.date_fin || undefined,
     description: input.description?.trim() || undefined,
+    contact_client: input.contact_client?.trim() || undefined,
+    telephone_client: input.telephone_client?.trim() || undefined,
+    consignes_securite: input.consignes_securite?.trim() || undefined,
   };
 
   try {
@@ -96,6 +102,9 @@ export async function createChantier(
         date_debut: newChantier.date_debut || null,
         date_fin: newChantier.date_fin || null,
         description: newChantier.description || null,
+        contact_client: newChantier.contact_client || null,
+        telephone_client: newChantier.telephone_client || null,
+        consignes_securite: newChantier.consignes_securite || null,
       });
 
       if (error) {
@@ -160,6 +169,15 @@ export async function updateChantier(
     date_debut: input.date_debut || undefined,
     date_fin: input.date_fin || undefined,
     description: input.description?.trim() || undefined,
+    ...(input.contact_client !== undefined
+      ? { contact_client: input.contact_client.trim() || undefined }
+      : {}),
+    ...(input.telephone_client !== undefined
+      ? { telephone_client: input.telephone_client.trim() || undefined }
+      : {}),
+    ...(input.consignes_securite !== undefined
+      ? { consignes_securite: input.consignes_securite.trim() || undefined }
+      : {}),
   };
 
   try {
@@ -178,6 +196,15 @@ export async function updateChantier(
           date_debut: updatedData.date_debut || null,
           date_fin: updatedData.date_fin || null,
           description: updatedData.description || null,
+          ...(input.contact_client !== undefined
+            ? { contact_client: updatedData.contact_client || null }
+            : {}),
+          ...(input.telephone_client !== undefined
+            ? { telephone_client: updatedData.telephone_client || null }
+            : {}),
+          ...(input.consignes_securite !== undefined
+            ? { consignes_securite: updatedData.consignes_securite || null }
+            : {}),
         })
         .eq('id', chantierId);
 

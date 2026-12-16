@@ -7,6 +7,7 @@ import {
   Database,
   Info,
   LogOut,
+  Monitor,
   Palette,
   RefreshCw,
   ShieldCheck,
@@ -154,6 +155,23 @@ export function Plus() {
                 <span className="block text-white font-bold">Catalogue des chantiers</span>
                 <span className="block text-[10px] text-sauge dark:text-[#9BB89B] font-medium">
                   Gestion globale & affectations
+                </span>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-sauge dark:text-[#9BB89B]" />
+          </Link>
+          <Link
+            to="/admin"
+            className="w-full min-h-[48px] py-3 px-4 bg-craie hover:bg-sable/60 dark:bg-[#1E2E2C] dark:hover:bg-[#263A37] active:scale-98 text-foret dark:text-[#EDF2F0] font-bold text-xs rounded-2xl border border-sable dark:border-[#304744] flex items-center justify-between transition-all cursor-pointer shadow-2xs"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-terracotta/15 dark:bg-terracotta/25 flex items-center justify-center text-terracotta dark:text-[#E38D69]">
+                <Monitor className="w-4 h-4" />
+              </div>
+              <div className="text-left">
+                <span className="block font-bold">Portail PC Gestion & Exports</span>
+                <span className="block text-[10px] text-sauge dark:text-[#9BB89B] font-medium">
+                  Navigateur ordinateur (&ge; 1024 px recommandé)
                 </span>
               </div>
             </div>

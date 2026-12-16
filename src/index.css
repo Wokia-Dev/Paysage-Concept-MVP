@@ -118,3 +118,73 @@ html.dark input[type="time"],
 html.dark select {
   color-scheme: dark;
 }
+
+/* Impression Fiche de Paie Mensuelle (/admin/heures) */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #15302f !important;
+  }
+
+  body.printing-payroll-sheet #root {
+    display: none !important;
+  }
+
+  body.printing-payroll-sheet .payroll-print-overlay {
+    position: static !important;
+    inset: auto !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  body.printing-payroll-sheet .payroll-print-card {
+    max-width: none !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #15302f !important;
+    display: block !important;
+  }
+
+  body.printing-payroll-sheet #payroll-print-root {
+    position: static !important;
+    width: 100% !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #15302f !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  body.printing-payroll-sheet #payroll-print-root * {
+    color: #15302f !important;
+    border-color: #d6cfc2 !important;
+  }
+
+  body.printing-payroll-sheet #payroll-print-root div,
+  body.printing-payroll-sheet #payroll-print-root tr {
+    background-color: transparent !important;
+  }
+
+  body.printing-payroll-sheet #payroll-print-root thead tr {
+    background-color: #f3f1ec !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

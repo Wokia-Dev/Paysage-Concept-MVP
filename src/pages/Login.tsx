@@ -1,41 +1,36 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
-import { supabase } from '../lib/supabase';
-import { db } from '../lib/db';
-import type { UserRole, Profile } from '../types/database';
+import { resolvePostLoginRedirect } from '../lib/authRedirect';
+import type { UserRole } from '../types/database';
 import { DemoAccountsPanel, type QuickAuthMode } from '../components/auth/DemoAccountsPanel';
 import { ThemeSelector } from '../components/common/ThemeSelector';
 import logoUrl from '../assets/logo.png';
-import {
-  Lock,
-  Mail,
-  User,
-  Shield,
-  Loader2,
-  ArrowRight,
-  UserPlus,
-  LogIn
-} from 'lucide-react';
+import { Lock, Mail, Loader2, ArrowRight, ShieldAlert } from 'lucide-react';
 
 export function Login() {
   const { login, loginDemo, isOnline } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
+  const postLoginTarget = resolvePostLoginRedirect(location);
+  const isMountedRef = useRef(true);
 
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [nom, setNom] = useState('');
-  const [prenom, setPrenom] = useState('');
-  const [role, setRole] = useState<UserRole>('ouvrier');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [successNotice, setSuccessNotice] = useState<string | null>(null);
   const [quickAuthMode, setQuickAuthMode] = useState<QuickAuthMode>(() =>
     typeof navigator !== 'undefined' && !navigator.onLine ? 'demo' : 'supabase'
   );
   const [demoFallbackCandidate, setDemoFallbackCandidate] = useState<{
-    roleToUse: 'ouvrier' | 'chef_equipe' | 'apprenti' | 'stagiaire';
+    roleToUse: UserRole;
     specificProfileId?: string;
     label: string;
   } | null>(null);
@@ -43,7 +38,6 @@ export function Login() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setSuccessNotice(null);
 
     if (!email || !password) {
       setError('Veuillez renseigner votre email et mot de passe.');
@@ -51,99 +45,46 @@ export function Login() {
     }
 
     setLoading(true);
-
-    if (mode === 'register') {
-      if (!nom || !prenom) {
-        setError('Veuillez renseigner votre nom et prénom.');
-        setLoading(false);
-        return;
-      }
-
-      try {
-        const { data, error: signUpErr } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: {
-              nom,
-              prenom,
-              role,
-            },
-          },
-        });
-
-        if (signUpErr) {
-          setError(signUpErr.message);
-          setLoading(false);
-          return;
-        }
-
-        if (data.user) {
-          // Si l'utilisateur est confirmé directement (ou session active)
-          if (data.session) {
-            const userProfile: Profile = {
-              id: data.user.id,
-              nom,
-              prenom,
-              role,
-              email,
-            };
-            await db.profiles.put(userProfile);
-            localStorage.setItem('paysage_active_profile_id', userProfile.id);
-            localStorage.removeItem('paysage_is_demo');
-            navigate('/', { replace: true });
-            return;
-          }
-
-          // Sinon, e-mail de confirmation requis par Supabase
-          setSuccessNotice(
-            `Compte créé dans Supabase ! Si l'option 'Confirm Email' est activée dans votre projet Supabase, confirmez-le dans Supabase (Auth > Users) ou via l'email reçu, puis connectez-vous.`
-          );
-          setMode('login');
-        }
-      } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Erreur lors de la création du compte');
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
-
-    // Mode Connexion standard
     const res = await login(email, password);
+    if (!isMountedRef.current) return;
     setLoading(false);
 
     if (res.success) {
-      navigate('/', { replace: true });
+      navigate(postLoginTarget, { replace: true });
     } else {
       setError(
         res.error === 'Email not confirmed'
-          ? "Votre compte Supabase existe mais n'est pas encore confirmé. Confirmez-le dans Supabase (Auth > Users) ou désactivez 'Confirm email' dans les paramètres Supabase."
+          ? "Votre compte Supabase existe mais n'est pas encore confirmé. Confirmez-le dans Supabase (Auth > Users) ou via le lien reçu."
           : res.error || 'Identifiants invalides ou problème de connexion.'
       );
     }
   };
 
   const handleDemoClick = async (
-    roleToUse: 'ouvrier' | 'chef_equipe' | 'apprenti' | 'stagiaire',
+    roleToUse: UserRole,
     specificProfileId?: string,
     specificEmail?: string,
     displayName?: string
   ) => {
     setLoading(true);
     setError(null);
-    setSuccessNotice(null);
     setDemoFallbackCandidate(null);
 
     if (quickAuthMode === 'demo') {
       await loginDemo(roleToUse, specificProfileId);
+      if (!isMountedRef.current) return;
       setLoading(false);
-      navigate('/', { replace: true });
+      navigate(postLoginTarget, { replace: true });
       return;
     }
 
     const label =
-      displayName || (roleToUse === 'chef_equipe' ? 'Marc Vasseur' : 'Jean Dupont');
+      displayName ||
+      (roleToUse === 'admin'
+        ? 'Claire Martin'
+        : roleToUse === 'chef_equipe'
+          ? 'Marc Vasseur'
+          : 'Jean Dupont');
     const currentlyOnline = typeof navigator !== 'undefined' ? navigator.onLine : isOnline;
 
     if (!currentlyOnline) {
@@ -159,14 +100,17 @@ export function Login() {
       specificEmail ||
       (roleToUse === 'ouvrier'
         ? 'jean.dupont@paysageconcept.fr'
-        : 'marc.vasseur@paysageconcept.fr');
+        : roleToUse === 'admin'
+          ? 'claire.martin@paysageconcept.fr'
+          : 'marc.vasseur@paysageconcept.fr');
     const demoPassword = 'Paysage2026!';
 
     const res = await login(demoEmail, demoPassword);
+    if (!isMountedRef.current) return;
     setLoading(false);
 
     if (res.success) {
-      navigate('/', { replace: true });
+      navigate(postLoginTarget, { replace: true });
       return;
     }
 
@@ -181,8 +125,9 @@ export function Login() {
     setLoading(true);
     setError(null);
     await loginDemo(demoFallbackCandidate.roleToUse, demoFallbackCandidate.specificProfileId);
+    if (!isMountedRef.current) return;
     setLoading(false);
-    navigate('/', { replace: true });
+    navigate(postLoginTarget, { replace: true });
   };
 
   return (
@@ -205,47 +150,10 @@ export function Login() {
               PAYSAGE CONCEPT
             </h1>
             <p className="text-xs text-sauge dark:text-[#9BB89B] font-medium">
-              Espace terrain ouvriers & chefs d'équipe
+              Espace terrain ouvriers, chefs d'équipe & gestion PC
             </p>
           </div>
         </div>
-
-        {/* Onglets Connexion / Inscription Supabase */}
-        <div className="flex bg-sable/60 dark:bg-[#1E2E2C] p-1 rounded-xl text-xs font-semibold text-foret/80 dark:text-[#B8C7C2]">
-          <button
-            type="button"
-            onClick={() => {
-              setMode('login');
-              setError(null);
-              setSuccessNotice(null);
-            }}
-            className={`flex-1 py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${mode === 'login' ? 'bg-white text-foret shadow-xs font-bold dark:bg-[#2A423F] dark:text-[#EDF2F0]' : 'hover:text-foret dark:hover:text-[#EDF2F0]'
-              }`}
-          >
-            <LogIn className="w-3.5 h-3.5" />
-            <span>Connexion</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('register');
-              setError(null);
-              setSuccessNotice(null);
-            }}
-            className={`flex-1 py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${mode === 'register' ? 'bg-white text-foret shadow-xs font-bold dark:bg-[#2A423F] dark:text-[#EDF2F0]' : 'hover:text-foret dark:hover:text-[#EDF2F0]'
-              }`}
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>Nouveau compte</span>
-          </button>
-        </div>
-
-        {/* Message de succès */}
-        {successNotice && (
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 dark:bg-emerald-950/75 dark:border-emerald-700/60 dark:text-emerald-200 leading-relaxed animate-in fade-in duration-200">
-            {successNotice}
-          </div>
-        )}
 
         {/* Message d'erreur */}
         {error && (
@@ -264,56 +172,8 @@ export function Login() {
           </div>
         )}
 
-        {/* Formulaire Supabase Réel */}
+        {/* Formulaire Connexion Supabase */}
         <form onSubmit={handleSubmit} className="space-y-3.5">
-          {mode === 'register' && (
-            <>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-foret/80 dark:text-[#B8C7C2] block">Prénom</label>
-                  <div className="relative">
-                    <User className="w-3.5 h-3.5 text-foret/40 dark:text-[#8FA5A0] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      placeholder="Marc"
-                      value={prenom}
-                      onChange={(e) => setPrenom(e.target.value)}
-                      className="w-full pl-8 pr-2.5 py-2 bg-craie dark:bg-[#1E2E2C] rounded-xl border border-sable/90 dark:border-[#304744] text-xs text-foret dark:text-[#EDF2F0] dark:placeholder:text-[#8FA5A0] focus:outline-none focus:ring-2 focus:ring-foret/20 dark:focus:ring-sauge/40"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-foret/80 dark:text-[#B8C7C2] block">Nom</label>
-                  <input
-                    type="text"
-                    placeholder="Vasseur"
-                    value={nom}
-                    onChange={(e) => setNom(e.target.value)}
-                    className="w-full px-3 py-2 bg-craie dark:bg-[#1E2E2C] rounded-xl border border-sable/90 dark:border-[#304744] text-xs text-foret dark:text-[#EDF2F0] dark:placeholder:text-[#8FA5A0] focus:outline-none focus:ring-2 focus:ring-foret/20 dark:focus:ring-sauge/40"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-foret/80 dark:text-[#B8C7C2] block">Rôle</label>
-                <div className="relative">
-                  <Shield className="w-3.5 h-3.5 text-foret/40 dark:text-[#8FA5A0] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <select
-                    value={role}
-                    onChange={(e) => setRole(e.target.value as UserRole)}
-                    className="w-full pl-8 pr-3 py-2 bg-craie dark:bg-[#1E2E2C] rounded-xl border border-sable/90 dark:border-[#304744] text-xs text-foret dark:text-[#EDF2F0] focus:outline-none focus:ring-2 focus:ring-foret/20 dark:focus:ring-sauge/40 appearance-none cursor-pointer font-medium"
-                  >
-                    <option value="ouvrier">Ouvrier paysagiste</option>
-                    <option value="apprenti">Apprenti</option>
-                    <option value="stagiaire">Stagiaire</option>
-                    <option value="chef_equipe">Chef d'équipe</option>
-                  </select>
-                </div>
-              </div>
-            </>
-          )}
-
           <div className="space-y-1">
             <label className="text-xs font-semibold text-foret/80 dark:text-[#B8C7C2] block" htmlFor="email-input">
               Adresse e-mail
@@ -359,12 +219,19 @@ export function Login() {
               <Loader2 className="w-4 h-4 animate-spin text-sable" />
             ) : (
               <>
-                <span>{mode === 'login' ? 'Se connecter à Supabase' : 'Créer le compte Supabase'}</span>
+                <span>Se connecter à Supabase</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
           </button>
         </form>
+
+        <div className="p-2.5 rounded-xl bg-craie dark:bg-[#1E2E2C] border border-sable/70 dark:border-[#304744] flex items-start gap-2 text-[11px] text-foret/75 dark:text-[#B8C7C2] leading-snug">
+          <ShieldAlert className="w-4 h-4 text-terracotta dark:text-[#E38D69] shrink-0 mt-0.5" />
+          <span>
+            Accès sur invitation : les comptes salariés sont créés uniquement par un administrateur depuis le portail PC.
+          </span>
+        </div>
 
         {/* Comptes accès rapide */}
         <DemoAccountsPanel
