@@ -58,7 +58,9 @@ describe('SyncEngine reconciliation & Demo seed isolation', () => {
         return {
           select: () => ({
             order: () => ({
-              limit: async () => ({ data: [], error: null }),
+              order: () => ({
+                range: async () => ({ data: [], error: null }),
+              }),
             }),
           }),
         };
@@ -126,14 +128,19 @@ describe('SyncEngine reconciliation & Demo seed isolation', () => {
     const authSource = readFilesConcat(['src/context/AuthContext.tsx']);
 
     assert.doesNotMatch(syncSource, /ensureSeedData/);
-    assert.match(authSource, /if\s*\(wasDemo\)\s*\{\s*await ensureSeedData\(\);/);
+    assert.match(
+      authSource,
+      /if\s*\(DEMO_ENABLED\s*&&\s*wasDemo\)\s*\{\s*const\s*\{\s*ensureSeedData\s*\}\s*=\s*await\s+import\(['"]\.\.\/lib\/demoSeed['"]\);\s*await\s+ensureSeedData\(\);/
+    );
   });
 
-  it('provides explicit Compte Supabase vs Démo locale choice on Login without silent fallback', () => {
+  it('provides explicit Compte Supabase vs Démo locale choice in dev-only DemoQuickAuth without silent fallback', () => {
     const loginSource = readFilesConcat([
       'src/pages/Login.tsx',
+      'src/components/auth/DemoQuickAuth.tsx',
       'src/components/auth/DemoAccountsPanel.tsx',
     ]);
+    assert.match(loginSource, /VITE_ENABLE_DEMO === 'true'/);
     assert.match(loginSource, /Compte Supabase/);
     assert.match(loginSource, /Démo locale/);
     assert.match(loginSource, /Continuer en Démo locale/);

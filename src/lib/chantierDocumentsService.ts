@@ -24,7 +24,7 @@ interface RemoteChantierDocumentRow {
 }
 
 const DEMO_REQUIRED_ERROR =
-  'Connexion Supabase requise pour ajouter, ouvrir ou supprimer des documents partagés (mode Démo locale actif).';
+  'Connexion requise pour ajouter, ouvrir ou supprimer des documents partagés.';
 
 function isDemoStorageFlag(): boolean {
   return typeof localStorage !== 'undefined' && localStorage.getItem('paysage_is_demo') === 'true';
@@ -91,7 +91,7 @@ async function requireAuthenticatedOnlineSession(isDemo: boolean): Promise<
   if (!isNavigatorOnline()) {
     return {
       ok: false,
-      error: 'Connexion réseau requise pour accéder ou modifier les documents sur Supabase.',
+      error: 'Connexion réseau requise pour accéder ou modifier les documents.',
     };
   }
 

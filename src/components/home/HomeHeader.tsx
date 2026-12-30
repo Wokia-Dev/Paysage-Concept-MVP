@@ -1,5 +1,5 @@
 import React from 'react';
-import { CloudRain, CloudSun, Sun } from 'lucide-react';
+import { CloudOff, CloudRain, CloudSun, Sun } from 'lucide-react';
 import type { Profile } from '../../types/database';
 import type { WeatherInfo } from '../../lib/weather';
 import { getInitials, getRoleLabel } from '../../lib/formatters';
@@ -91,19 +91,32 @@ export const HomeHeader: React.FC<HomeHeaderProps> = ({
 
         <div
           className="inline-flex items-center gap-2 px-3.5 py-2 rounded-3xl bg-white/10 backdrop-blur-xs border border-white/15 text-white shadow-2xs hover:bg-white/15 transition-all cursor-default shrink-0"
-          title={`Météo chantier : ${weather ? `${weather.temperature}°C, ${weather.description}` : '11°C'}`}
+          title={
+            weather
+              ? `Météo chantier : ${weather.temperature}°C, ${weather.description}`
+              : 'Météo indisponible hors-ligne'
+          }
         >
           <span className="sr-only">Météo chantier</span>
-          {weather?.iconName === 'cloud-rain' ? (
-            <CloudRain className="w-4 h-4 text-sky-300 shrink-0" />
-          ) : weather?.iconName === 'sun' ? (
-            <Sun className="w-4 h-4 text-amber-300 shrink-0" />
+          {!weather ? (
+            <>
+              <CloudOff className="w-4 h-4 text-sable/75 shrink-0" />
+              <span className="text-xs font-bold text-white/80 tracking-tight">Indispo.</span>
+            </>
           ) : (
-            <CloudSun className="w-4 h-4 text-amber-300 shrink-0" />
+            <>
+              {weather.iconName === 'cloud-rain' ? (
+                <CloudRain className="w-4 h-4 text-sky-300 shrink-0" />
+              ) : weather.iconName === 'sun' ? (
+                <Sun className="w-4 h-4 text-amber-300 shrink-0" />
+              ) : (
+                <CloudSun className="w-4 h-4 text-amber-300 shrink-0" />
+              )}
+              <span className="text-sm font-bold text-white tracking-tight">
+                {weather.temperature}°C
+              </span>
+            </>
           )}
-          <span className="text-sm font-bold text-white tracking-tight">
-            {weather ? `${weather.temperature}°C` : '11°C'}
-          </span>
         </div>
       </div>
 

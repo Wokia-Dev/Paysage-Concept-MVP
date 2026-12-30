@@ -14,6 +14,8 @@ import {
   Sliders,
   Smartphone,
   Trash2,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { usePlusDiagnostics } from '../hooks/usePlusDiagnostics';
@@ -21,11 +23,13 @@ import { getRoleBadgeConfig, getRoleLabel, isSupervisorRole } from '../lib/forma
 import { ThemeSelector } from '../components/common/ThemeSelector';
 import logoUrl from '../assets/logo.png';
 
+const DEMO_ENABLED = import.meta.env.VITE_ENABLE_DEMO === 'true';
+
 export function Plus() {
   const { profile, logout, isOnline, isDemo } = useAuth();
   const navigate = useNavigate();
   const { dbStats, isSyncing, message, handleSyncNow, handleResetDemoData } =
-    usePlusDiagnostics(isOnline);
+    usePlusDiagnostics(isOnline, isDemo);
 
   const handleLogout = async () => {
     await logout();
@@ -39,7 +43,7 @@ export function Plus() {
         <div>
           <h1 className="text-xl font-extrabold text-foret dark:text-[#EDF2F0] tracking-tight">Plus d'options</h1>
           <p className="text-xs text-sauge dark:text-[#9BB89B] font-medium mt-0.5">
-            Profil, apparence, cache local et PWA
+            Profil, apparence, synchronisation et installation
           </p>
         </div>
         <div className="w-10 h-10 rounded-2xl bg-sable/60 dark:bg-[#1E2E2C] text-foret dark:text-[#9BB89B] flex items-center justify-center shrink-0">
@@ -59,13 +63,13 @@ export function Plus() {
               <h2 className="text-sm font-extrabold text-foret dark:text-[#EDF2F0] leading-snug truncate">
                 {profile?.prenom} {profile?.nom}
               </h2>
-              {isDemo ? (
+              {DEMO_ENABLED && isDemo ? (
                 <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-950 border border-amber-300 dark:bg-amber-950/75 dark:text-amber-300 dark:border-amber-700/60">
                   Démo Locale
                 </span>
               ) : (
                 <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-950 border border-emerald-300 dark:bg-emerald-950/75 dark:text-emerald-300 dark:border-emerald-700/60">
-                  Compte Supabase
+                  Compte actif
                 </span>
               )}
             </div>
@@ -95,12 +99,11 @@ export function Plus() {
           )}
         </div>
 
-        {isDemo && (
+        {DEMO_ENABLED && isDemo && (
           <div className="p-3.5 bg-amber-50/90 border border-amber-300 text-xs text-amber-950 dark:bg-amber-950/60 dark:border-amber-700/50 dark:text-amber-200 rounded-2xl leading-relaxed">
-            <strong className="block font-bold mb-0.5">Mode Démo Local actif :</strong>
-            Les données sont stockées dans le cache IndexedDB du navigateur. Pour envoyer les
-            pointages vers votre vraie base Supabase PostgreSQL, connectez-vous avec un compte
-            Supabase réel depuis l'écran de connexion.
+            <strong className="block font-bold mb-0.5">Mode Démo actif :</strong>
+            Les données affichées sont locales et fictives. Connectez-vous avec un vrai compte
+            pour synchroniser vos pointages.
           </div>
         )}
       </div>
@@ -180,12 +183,18 @@ export function Plus() {
         </div>
       )}
 
-      {/* 4. Diagnostic & Offline-First Dexie */}
+      {/* 4. Synchronisation (version épurée en production, outils diagnostic en dev/démo uniquement) */}
       <div className="bg-white dark:bg-[#172322] rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-sable/80 dark:border-[#2A3F3C] shadow-soft space-y-3.5">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold uppercase tracking-wider text-sauge dark:text-[#9BB89B] flex items-center gap-1.5">
-            <Database className="w-4 h-4 text-foret dark:text-[#9BB89B]" />
-            Base Locale (Dexie.js / Offline)
+            {DEMO_ENABLED ? (
+              <Database className="w-4 h-4 text-foret dark:text-[#9BB89B]" />
+            ) : isOnline ? (
+              <Wifi className="w-4 h-4 text-foret dark:text-[#9BB89B]" />
+            ) : (
+              <WifiOff className="w-4 h-4 text-amber-700 dark:text-amber-400" />
+            )}
+            {DEMO_ENABLED ? 'Diagnostic Local (Dev)' : 'Synchronisation'}
           </span>
           <span
             className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
@@ -198,35 +207,60 @@ export function Plus() {
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 text-xs">
-          <div className="bg-craie dark:bg-[#1E2E2C] p-3 rounded-2xl border border-sable/60 dark:border-[#304744]">
-            <span className="text-[11px] text-foret/70 dark:text-[#B8C7C2] block font-medium">Pointages en cache</span>
-            <span className="text-base font-extrabold text-foret dark:text-[#EDF2F0]">{dbStats.pointagesCount}</span>
-          </div>
+        {DEMO_ENABLED ? (
+          <div className="grid grid-cols-2 gap-2.5 text-xs">
+            <div className="bg-craie dark:bg-[#1E2E2C] p-3 rounded-2xl border border-sable/60 dark:border-[#304744]">
+              <span className="text-[11px] text-foret/70 dark:text-[#B8C7C2] block font-medium">Pointages en cache</span>
+              <span className="text-base font-extrabold text-foret dark:text-[#EDF2F0]">{dbStats.pointagesCount}</span>
+            </div>
 
-          <div className="bg-craie dark:bg-[#1E2E2C] p-3 rounded-2xl border border-sable/60 dark:border-[#304744]">
-            <span className="text-[11px] text-foret/70 dark:text-[#B8C7C2] block font-medium">
-              En attente de synchro
+            <div className="bg-craie dark:bg-[#1E2E2C] p-3 rounded-2xl border border-sable/60 dark:border-[#304744]">
+              <span className="text-[11px] text-foret/70 dark:text-[#B8C7C2] block font-medium">
+                En attente de synchro
+              </span>
+              <span
+                className={`text-base font-extrabold ${
+                  dbStats.unsyncedCount > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
+                }`}
+              >
+                {dbStats.unsyncedCount}
+              </span>
+            </div>
+
+            <div className="bg-craie dark:bg-[#1E2E2C] p-3 rounded-2xl border border-sable/60 dark:border-[#304744]">
+              <span className="text-[11px] text-foret/70 dark:text-[#B8C7C2] block font-medium">Chantiers stockés</span>
+              <span className="text-base font-extrabold text-foret dark:text-[#EDF2F0]">{dbStats.chantiersCount}</span>
+            </div>
+
+            <div className="bg-craie dark:bg-[#1E2E2C] p-3 rounded-2xl border border-sable/60 dark:border-[#304744]">
+              <span className="text-[11px] text-foret/70 dark:text-[#B8C7C2] block font-medium">Membres d'équipe</span>
+              <span className="text-base font-extrabold text-foret dark:text-[#EDF2F0]">{dbStats.profilesCount}</span>
+            </div>
+          </div>
+        ) : (
+          <div className="bg-craie dark:bg-[#1E2E2C] p-3.5 rounded-2xl border border-sable/60 dark:border-[#304744] flex items-center justify-between gap-3 text-xs">
+            <span className="text-foret/80 dark:text-[#B8C7C2] font-medium">
+              {dbStats.unsyncedCount > 0
+                ? 'Éléments en attente d’envoi'
+                : 'Toutes vos saisies sont à jour'}
             </span>
             <span
-              className={`text-base font-extrabold ${
-                dbStats.unsyncedCount > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
+              className={`text-sm font-extrabold px-2.5 py-0.5 rounded-full ${
+                dbStats.unsyncedCount > 0
+                  ? 'bg-amber-100 text-amber-900 dark:bg-amber-950/75 dark:text-amber-300'
+                  : 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/75 dark:text-emerald-300'
               }`}
             >
               {dbStats.unsyncedCount}
             </span>
           </div>
+        )}
 
-          <div className="bg-craie dark:bg-[#1E2E2C] p-3 rounded-2xl border border-sable/60 dark:border-[#304744]">
-            <span className="text-[11px] text-foret/70 dark:text-[#B8C7C2] block font-medium">Chantiers stockés</span>
-            <span className="text-base font-extrabold text-foret dark:text-[#EDF2F0]">{dbStats.chantiersCount}</span>
-          </div>
-
-          <div className="bg-craie dark:bg-[#1E2E2C] p-3 rounded-2xl border border-sable/60 dark:border-[#304744]">
-            <span className="text-[11px] text-foret/70 dark:text-[#B8C7C2] block font-medium">Membres d'équipe</span>
-            <span className="text-base font-extrabold text-foret dark:text-[#EDF2F0]">{dbStats.profilesCount}</span>
-          </div>
-        </div>
+        {!isOnline && (
+          <p className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-700/50 rounded-xl p-2.5 leading-snug">
+            Vous êtes hors-ligne. Vos pointages sont enregistrés et seront synchronisés dès le retour du réseau.
+          </p>
+        )}
 
         <div className="space-y-2.5 pt-1">
           <button
@@ -237,18 +271,20 @@ export function Plus() {
           >
             <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
             <span>
-              {isSyncing ? 'Synchronisation en cours...' : 'Forcer la synchronisation Supabase'}
+              {isSyncing ? 'Synchronisation en cours...' : 'Synchroniser'}
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleResetDemoData}
-            className="w-full min-h-[48px] py-3 px-4 bg-craie hover:bg-red-50 text-red-800 font-bold text-xs rounded-2xl flex items-center justify-center gap-2 transition-all cursor-pointer border border-sable/80 active:scale-98 dark:bg-[#1E2E2C] dark:hover:bg-rose-950/60 dark:text-rose-300 dark:border-[#304744]"
-          >
-            <Trash2 className="w-4 h-4 text-red-700 dark:text-rose-400" />
-            <span>Réinitialiser les données locales démo</span>
-          </button>
+          {DEMO_ENABLED && isDemo && (
+            <button
+              type="button"
+              onClick={handleResetDemoData}
+              className="w-full min-h-[48px] py-3 px-4 bg-craie hover:bg-red-50 text-red-800 font-bold text-xs rounded-2xl flex items-center justify-center gap-2 transition-all cursor-pointer border border-sable/80 active:scale-98 dark:bg-[#1E2E2C] dark:hover:bg-rose-950/60 dark:text-rose-300 dark:border-[#304744]"
+            >
+              <Trash2 className="w-4 h-4 text-red-700 dark:text-rose-400" />
+              <span>Réinitialiser les données de démonstration</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -256,7 +292,7 @@ export function Plus() {
       <div className="bg-white dark:bg-[#172322] rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-sable/80 dark:border-[#2A3F3C] shadow-soft space-y-3">
         <span className="text-xs font-bold uppercase tracking-wider text-sauge dark:text-[#9BB89B] flex items-center gap-1.5">
           <Smartphone className="w-4 h-4 text-foret dark:text-[#9BB89B]" />
-          Installation sur smartphone (PWA)
+          Installer sur le téléphone
         </span>
         <div className="space-y-2 text-xs text-foret/80 dark:text-[#B8C7C2] bg-craie dark:bg-[#1E2E2C] p-3.5 rounded-2xl border border-sable/60 dark:border-[#304744] leading-relaxed">
           <p>
@@ -276,9 +312,9 @@ export function Plus() {
           <img src={logoUrl} alt="Paysage Concept" className="w-full h-full object-contain" />
         </div>
         <div>
-          <p className="font-extrabold text-foret dark:text-[#EDF2F0]">Paysage Concept — Version 1.0.0 (MVP)</p>
+          <p className="font-extrabold text-foret dark:text-[#EDF2F0]">Paysage Concept — Version 1.0.0</p>
           <p className="text-[11px] text-sauge dark:text-[#9BB89B] font-medium">
-            PWA Mobile-First & Offline-First • Dexie + Supabase
+            Application terrain • Suivi chantiers & pointages
           </p>
         </div>
       </div>

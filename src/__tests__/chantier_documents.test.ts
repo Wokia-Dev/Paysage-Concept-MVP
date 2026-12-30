@@ -272,7 +272,7 @@ describe('Documents partagés par chantier (Supabase Storage + RLS + UI)', () =>
             isDemo: true,
           });
           assert.equal(upRes.ok, false);
-          assert.match(upRes.error ?? '', /Connexion Supabase requise/);
+          assert.match(upRes.error ?? '', /Connexion requise/);
 
           const delRes = await deleteChantierDocument({
             doc: {
@@ -290,11 +290,11 @@ describe('Documents partagés par chantier (Supabase Storage + RLS + UI)', () =>
             isDemo: true,
           });
           assert.equal(delRes.ok, false);
-          assert.match(delRes.error ?? '', /Connexion Supabase requise/);
+          assert.match(delRes.error ?? '', /Connexion requise/);
 
           const urlRes = await getChantierDocumentSignedUrl('ch-1/d1-doc.pdf', true);
           assert.equal(urlRes.ok, false);
-          assert.match(urlRes.error ?? '', /Connexion Supabase requise/);
+          assert.match(urlRes.error ?? '', /Connexion requise/);
         });
       } finally {
         fromStub.mock.restore();
@@ -313,7 +313,7 @@ describe('Documents partagés par chantier (Supabase Storage + RLS + UI)', () =>
           const fetched = await fetchChantierDocuments('ch-1', false);
           assert.deepEqual(fetched.documents, []);
           assert.equal(fetched.requiresAuth, true);
-          assert.match(fetched.error ?? '', /Connexion Supabase requise/);
+          assert.match(fetched.error ?? '', /Connexion requise/);
 
           const fakeFile = { name: 'plan.pdf', size: 1024, type: 'application/pdf' } as unknown as File;
           const upRes = await uploadChantierDocument({
@@ -323,7 +323,7 @@ describe('Documents partagés par chantier (Supabase Storage + RLS + UI)', () =>
             isDemo: false,
           });
           assert.equal(upRes.ok, false);
-          assert.match(upRes.error ?? '', /Connexion Supabase requise/);
+          assert.match(upRes.error ?? '', /Connexion requise/);
         });
       } finally {
         sessionStub.mock.restore();
@@ -711,7 +711,7 @@ describe('Documents partagés par chantier (Supabase Storage + RLS + UI)', () =>
       assert.match(authSrc, /db\.chantier_documents\.clear/);
       assert.match(
         authSrc,
-        /loginDemo[\s\S]*?localStorage\.setItem\(LOCAL_STORAGE_IS_DEMO_KEY, 'true'\)[\s\S]*?db\.chantier_documents\.clear/
+        /loginDemo[\s\S]*?writeStoredFlag\(LOCAL_STORAGE_IS_DEMO_KEY, 'true'\)[\s\S]*?db\.chantier_documents\.clear/
       );
     });
   });

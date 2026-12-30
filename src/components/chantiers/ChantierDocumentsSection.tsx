@@ -15,6 +15,8 @@ import { ChantierDocumentRow } from './ChantierDocumentRow';
 import { ChantierDocumentUploadModal } from './ChantierDocumentUploadModal';
 import type { ChantierDocument, UserRole } from '../../types/database';
 
+const DEMO_ENABLED = import.meta.env.VITE_ENABLE_DEMO === 'true';
+
 interface ChantierDocumentsSectionProps {
   documents: ChantierDocument[];
   loading: boolean;
@@ -61,12 +63,12 @@ export const ChantierDocumentsSection: React.FC<ChantierDocumentsSectionProps> =
   const handleAddClick = () => {
     if (isAuthBlocked) {
       onBlockedAction(
-        'Connexion Supabase requise pour ajouter ou supprimer des documents partagés.'
+        'Connexion requise pour ajouter ou supprimer des documents partagés.'
       );
       return;
     }
     if (!isOnline) {
-      onBlockedAction('Connexion réseau requise pour envoyer un document sur Supabase.');
+      onBlockedAction('Connexion réseau requise pour envoyer un document.');
       return;
     }
     setIsUploadModalOpen(true);
@@ -110,8 +112,8 @@ export const ChantierDocumentsSection: React.FC<ChantierDocumentsSectionProps> =
         <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 dark:bg-amber-950/60 dark:border-amber-700/60 dark:text-amber-200 flex items-start gap-2 text-xs">
           <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
           <span className="font-medium leading-relaxed">
-            Connexion Supabase requise pour consulter, ajouter ou supprimer des documents partagés
-            {isDemo ? ' (mode Démo locale actif)' : ''}.
+            Connexion requise pour consulter, ajouter ou supprimer des documents partagés
+            {DEMO_ENABLED && isDemo ? ' (mode démo actif)' : ''}.
           </span>
         </div>
       )}

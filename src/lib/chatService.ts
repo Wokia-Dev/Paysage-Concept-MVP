@@ -514,7 +514,7 @@ export async function markChannelAsRead(params: {
       { onConflict: 'channel_id,profile_id' }
     );
   } catch (err) {
-    console.warn('Erreur mise à jour last_read_at Supabase:', err);
+    console.warn('Erreur mise à jour last_read_at:', err);
   }
 }
 
@@ -632,7 +632,7 @@ export async function sendMessage(params: {
       return {
         record,
         synced: false,
-        error: 'Session Supabase requise pour synchroniser ce message.',
+        error: 'Session requise pour synchroniser ce message.',
       };
     }
 
@@ -707,7 +707,7 @@ export async function syncPendingChatMessages(): Promise<{
         return {
           success: 0,
           failed: pending.length,
-          lastError: 'Session Supabase requise pour synchroniser les messages.',
+          lastError: 'Session requise pour synchroniser les messages.',
         };
       }
 

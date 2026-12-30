@@ -64,8 +64,13 @@ describe('PWA & Subpath Logo Asset Resolution', () => {
     );
     assert.match(
       viteConfigContent,
-      /id:\s*process\.env\.VITE_BASE_PATH\s*\|\|\s*['"]\/['"]/,
-      'vite.config.ts manifest must scope id using process.env.VITE_BASE_PATH'
+      /const rawBasePath = \(process\.env\.VITE_BASE_PATH \|\| '\/'\)/,
+      'vite.config.ts must derive basePath from process.env.VITE_BASE_PATH'
+    );
+    assert.match(
+      viteConfigContent,
+      /id:\s*basePath/,
+      'vite.config.ts manifest must scope id using normalized basePath'
     );
   });
 });

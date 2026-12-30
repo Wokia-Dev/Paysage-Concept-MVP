@@ -93,14 +93,14 @@ async function getAuthenticatedOnlineAdminContext(): Promise<
   if (!session?.user) {
     return {
       kind: 'blocked',
-      error: 'Session Supabase requise pour effectuer cette opération.',
+      error: 'Session expirée ou absente. Veuillez vous reconnecter.',
     };
   }
 
   if (!isOnlineNavigator()) {
     return {
       kind: 'blocked',
-      error: 'Connexion réseau requise pour administrer les comptes ou pointages sur Supabase.',
+      error: 'Connexion réseau requise pour administrer les comptes ou pointages.',
     };
   }
 
@@ -139,7 +139,7 @@ export async function createEmployeeAccount(
   if (isDemo) {
     const existingAll = await db.profiles.toArray();
     if (existingAll.some((p) => p.email?.toLowerCase() === email)) {
-      return { ok: false, error: 'Un compte avec cet email existe déjà dans la base démo.' };
+      return { ok: false, error: 'Un compte avec cet email existe déjà.' };
     }
 
     const newProfile: Profile = {
@@ -182,7 +182,7 @@ export async function createEmployeeAccount(
       const detailedMsg = await extractFunctionsErrorMessage(error);
       return {
         ok: false,
-        error: `Impossible de créer le compte via l'Edge Function admin-users (${detailedMsg}).`,
+        error: `Impossible de créer le compte (${detailedMsg}).`,
       };
     }
 
@@ -203,7 +203,7 @@ export async function createEmployeeAccount(
       error:
         err instanceof Error
           ? err.message
-          : "Erreur lors de l'appel à la fonction d'administration Supabase.",
+          : "Erreur lors de l'appel au service d'administration.",
     };
   }
 }
@@ -257,32 +257,42 @@ export async function updateEmployeeProfile(
   }
 
   if (input.newPassword) {
-    const { data, error } = await supabase.functions.invoke('admin-users', {
-      body: {
-        action: 'update_profile',
-        profileId,
-        nom,
-        prenom,
-        telephone,
-        role: input.role,
-        heures_contrat_hebdo: contract,
-        newPassword: input.newPassword,
-      },
-    });
-    const updated = (data as { profile?: Profile; error?: string } | null)?.profile;
-    const fnErr = (data as { error?: string } | null)?.error;
-    if (error || fnErr || !updated) {
-      const detailedMsg = error ? await extractFunctionsErrorMessage(error) : '';
+    try {
+      const { data, error } = await supabase.functions.invoke('admin-users', {
+        body: {
+          action: 'update_profile',
+          profileId,
+          nom,
+          prenom,
+          telephone,
+          role: input.role,
+          heures_contrat_hebdo: contract,
+          newPassword: input.newPassword,
+        },
+      });
+      const updated = (data as { profile?: Profile; error?: string } | null)?.profile;
+      const fnErr = (data as { error?: string } | null)?.error;
+      if (error || fnErr || !updated) {
+        const detailedMsg = error ? await extractFunctionsErrorMessage(error) : '';
+        return {
+          ok: false,
+          error:
+            fnErr ||
+            detailedMsg ||
+            'Le service de gestion des comptes est requis pour réinitialiser le mot de passe.',
+        };
+      }
+      await db.profiles.put(updated);
+      return { ok: true, data: updated };
+    } catch (err) {
       return {
         ok: false,
         error:
-          fnErr ||
-          detailedMsg ||
-          "L'Edge Function admin-users est requise pour réinitialiser le mot de passe.",
+          err instanceof Error
+            ? `Service de gestion des comptes indisponible : ${err.message}`
+            : 'Service de gestion des comptes indisponible.',
       };
     }
-    await db.profiles.put(updated);
-    return { ok: true, data: updated };
   }
 
   try {
@@ -302,7 +312,7 @@ export async function updateEmployeeProfile(
     if (error || !data) {
       return {
         ok: false,
-        error: `Erreur Supabase : ${error?.message || 'Profil non mis à jour (droits admin requis).'}`,
+        error: `Erreur d'enregistrement : ${error?.message || 'Profil non mis à jour (droits admin requis).'}`,
       };
     }
 
@@ -332,9 +342,8 @@ export async function setEmployeeActiveStatus(
     };
   }
 
-  const archivedAt = isActive ? null : new Date().toISOString();
-
   if (isDemo) {
+    const archivedAt = isActive ? null : new Date().toISOString();
     const existing = await db.profiles.get(profileId);
     if (!existing) {
       return { ok: false, error: 'Profil introuvable.' };
@@ -354,8 +363,8 @@ export async function setEmployeeActiveStatus(
     return { ok: false, error: ctx.error };
   }
 
-  // Tente d'abord via Edge Function (bannissement/débannissement Auth + SQL)
-  let edgeUnavailable = false;
+  // Passe obligatoirement par le service serveur (bannissement/débannissement Auth + SQL)
+  // Ne jamais basculer silencieusement sur un UPDATE SQL qui laisserait l'accès Auth actif.
   try {
     const { data, error } = await supabase.functions.invoke('admin-users', {
       body: {
@@ -375,50 +384,20 @@ export async function setEmployeeActiveStatus(
       return { ok: false, error: fnErr };
     }
     if (error) {
-      const msg = error.message || '';
-      const isHttpStatusError =
-        'context' in error &&
-        error.context &&
-        typeof (error.context as { status?: number }).status === 'number' &&
-        (error.context as { status: number }).status !== 404;
-      if (isHttpStatusError && !msg.includes('Failed to send a request')) {
-        const detailedMsg = await extractFunctionsErrorMessage(error);
-        return { ok: false, error: `Erreur serveur (${detailedMsg})` };
-      }
-      edgeUnavailable = true;
-    }
-  } catch {
-    edgeUnavailable = true;
-  }
-
-  if (!edgeUnavailable) {
-    return { ok: false, error: 'Réponse invalide lors du changement de statut.' };
-  }
-
-  try {
-    const { data, error } = await supabase
-      .from('profiles')
-      .update({
-        is_active: isActive,
-        archived_at: archivedAt,
-      })
-      .eq('id', profileId)
-      .select('*')
-      .single();
-
-    if (error || !data) {
+      const detailedMsg = await extractFunctionsErrorMessage(error);
       return {
         ok: false,
-        error: `Erreur Supabase : ${error?.message || 'Impossible de modifier le statut du compte.'}`,
+        error: `Impossible de modifier le statut du compte (${detailedMsg}). Vérifiez que le service de gestion des accès est disponible.`,
       };
     }
-
-    await db.profiles.put(data as Profile);
-    return { ok: true, data: data as Profile };
+    return { ok: false, error: 'Réponse invalide lors du changement de statut.' };
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : 'Erreur lors du changement de statut.',
+      error:
+        err instanceof Error
+          ? `Service de gestion des accès indisponible : ${err.message}`
+          : 'Service de gestion des accès indisponible. Statut non modifié.',
     };
   }
 }
@@ -448,22 +427,28 @@ export async function fetchAdminPointagesRange(
   } = await supabase.auth.getSession();
 
   if (!session?.user) {
-    const localRows = await db.pointages.toArray();
-    return { ok: true, data: localRows };
+    return {
+      ok: false,
+      data: [],
+      error: 'Session expirée ou absente. Veuillez vous reconnecter.',
+    };
   }
 
   try {
     const pageSize = 1000;
+    const maxRows = 20000;
     const allRemote: Record<string, unknown>[] = [];
+    let isComplete = false;
     let from = 0;
 
-    while (true) {
+    while (from < maxRows) {
       const { data, error } = await supabase
         .from('pointages')
         .select('*')
         .gte('date', startDate)
         .lte('date', endDate)
         .order('date', { ascending: false })
+        .order('id', { ascending: true })
         .range(from, from + pageSize - 1);
 
       if (error || !Array.isArray(data)) {
@@ -479,9 +464,11 @@ export async function fetchAdminPointagesRange(
       }
 
       allRemote.push(...(data as Record<string, unknown>[]));
-      if (data.length < pageSize) break;
+      if (data.length < pageSize) {
+        isComplete = true;
+        break;
+      }
       from += pageSize;
-      if (from >= 20000) break;
     }
 
     const mapped: PointageLocal[] = allRemote.map((rp) => ({
@@ -509,12 +496,14 @@ export async function fetchAdminPointagesRange(
         .between(startDate || '1970-01-01', endDate || '2999-12-31', true, true)
         .toArray();
 
-      const staleSyncedIds = existingInRange
-        .filter((localPt) => localPt.synced && !remoteIds.has(localPt.id))
-        .map((localPt) => localPt.id);
+      if (isComplete) {
+        const staleSyncedIds = existingInRange
+          .filter((localPt) => localPt.synced && !remoteIds.has(localPt.id))
+          .map((localPt) => localPt.id);
 
-      if (staleSyncedIds.length > 0) {
-        await db.pointages.bulkDelete(staleSyncedIds).catch(() => {});
+        if (staleSyncedIds.length > 0) {
+          await db.pointages.bulkDelete(staleSyncedIds).catch(() => {});
+        }
       }
 
       const unsyncedKeys = new Set(
@@ -636,7 +625,7 @@ export async function adminSavePointage(
     if (error || !data) {
       return {
         ok: false,
-        error: `Erreur Supabase : ${error?.message || 'Impossible de sauvegarder le pointage.'}`,
+        error: `Erreur d'enregistrement : ${error?.message || 'Impossible de sauvegarder le pointage.'}`,
       };
     }
 
@@ -690,7 +679,7 @@ export async function adminDeletePointage(
   try {
     const { error } = await supabase.from('pointages').delete().eq('id', pointageId);
     if (error) {
-      return { ok: false, error: `Erreur Supabase : ${error.message}` };
+      return { ok: false, error: `Erreur de suppression : ${error.message}` };
     }
     await db.pointages.delete(pointageId);
     return { ok: true };

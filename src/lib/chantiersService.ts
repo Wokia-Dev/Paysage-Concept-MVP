@@ -49,8 +49,7 @@ async function resolveMutationMode(): Promise<MutationMode> {
     if (!isOnline) {
       return {
         kind: 'blocked',
-        error:
-          'Connexion réseau requise pour modifier les chantiers ou affectations en session Supabase.',
+        error: 'Connexion réseau requise pour modifier les chantiers ou affectations.',
       };
     }
     return { kind: 'online_jwt' };
@@ -60,8 +59,8 @@ async function resolveMutationMode(): Promise<MutationMode> {
     return {
       kind: 'blocked',
       error: isOnline
-        ? 'Session Supabase expirée ou absente. Veuillez vous reconnecter.'
-        : 'Connexion réseau requise pour modifier les chantiers ou affectations en session Supabase.',
+        ? 'Session expirée ou absente. Veuillez vous reconnecter.'
+        : 'Connexion réseau requise pour modifier les chantiers ou affectations.',
     };
   }
 
@@ -108,7 +107,7 @@ export async function createChantier(
       });
 
       if (error) {
-        return { ok: false, error: `Erreur Supabase : ${error.message}` };
+        return { ok: false, error: `Erreur d'enregistrement : ${error.message}` };
       }
     }
 
@@ -209,7 +208,7 @@ export async function updateChantier(
         .eq('id', chantierId);
 
       if (error) {
-        return { ok: false, error: `Erreur Supabase : ${error.message}` };
+        return { ok: false, error: `Erreur d'enregistrement : ${error.message}` };
       }
     }
 
@@ -282,7 +281,7 @@ export async function updateChantierStatut(
         .eq('id', chantierId);
 
       if (error) {
-        return { ok: false, error: `Erreur Supabase : ${error.message}` };
+        return { ok: false, error: `Erreur d'enregistrement : ${error.message}` };
       }
     }
 
@@ -354,7 +353,7 @@ export async function toggleWorkerAffectation(params: {
       if (mode.kind === 'online_jwt') {
         const { error } = await supabase.from('affectations').delete().eq('id', existingAff.id);
         if (error) {
-          return { ok: false, error: `Erreur Supabase : ${error.message}` };
+          return { ok: false, error: `Erreur d'enregistrement : ${error.message}` };
         }
       }
       await db.affectations.delete(existingAff.id);
@@ -377,7 +376,7 @@ export async function toggleWorkerAffectation(params: {
       });
 
       if (error) {
-        return { ok: false, error: `Erreur Supabase : ${error.message}` };
+        return { ok: false, error: `Erreur d'enregistrement : ${error.message}` };
       }
     }
 
@@ -412,7 +411,7 @@ export async function applyBatchAffectations(
       if (mode.kind === 'online_jwt') {
         const { error } = await supabase.from('affectations').delete().in('id', toRemoveIds);
         if (error) {
-          return { ok: false, error: `Erreur Supabase : ${error.message}` };
+          return { ok: false, error: `Erreur d'enregistrement : ${error.message}` };
         }
       }
       await db.affectations.bulkDelete(toRemoveIds);
@@ -436,7 +435,7 @@ export async function applyBatchAffectations(
           }))
         );
         if (error) {
-          return { ok: false, error: `Erreur Supabase : ${error.message}` };
+          return { ok: false, error: `Erreur d'enregistrement : ${error.message}` };
         }
       }
       await db.affectations.bulkPut(newRecords);

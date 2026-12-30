@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import type { ChatConversation, ChatMessage } from '../../types/chat';
 import { formatDaySeparatorLabel } from '../../lib/chatUtils';
+
+const DEMO_ENABLED = import.meta.env.VITE_ENABLE_DEMO === 'true';
 import {
   AlertCircle, Archive, ArrowLeft, Briefcase, CheckCheck, Clock,
   Lock, Radio, RefreshCw, Send, Trash2, Trees, Users, WifiOff,
@@ -61,7 +63,7 @@ export function ChatRoomView({
         </span>
       );
     }
-    if (isDemo) {
+    if (DEMO_ENABLED && isDemo) {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sable/70 dark:bg-[#1E2E2C] text-foret dark:text-[#D5E6DC] text-[10px] font-bold border border-sable dark:border-[#304744]">
           Démo

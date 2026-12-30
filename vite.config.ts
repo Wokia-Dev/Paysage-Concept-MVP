@@ -5,13 +5,15 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const basePath = process.env.VITE_BASE_PATH || '/';
+  const rawBasePath = (process.env.VITE_BASE_PATH || '/').trim();
+  const cleanSegment = rawBasePath.replace(/^\/+|\/+$/g, '').replace(/\/{2,}/g, '/');
+  const basePath = cleanSegment ? `/${cleanSegment}/` : '/';
   const normalizedBase = basePath.replace(/\/$/, '');
   const proxyPrefix = `${normalizedBase}/supabase-proxy`;
   const supabaseTarget = env.VITE_SUPABASE_URL || 'https://cxcvngmniodppirpzzdz.supabase.co';
 
   return {
-    base: process.env.VITE_BASE_PATH || '/',
+    base: basePath,
     server: {
       proxy: {
         [proxyPrefix]: {
@@ -39,7 +41,8 @@ export default defineConfig(({ mode }) => {
           'logo.png',
         ],
         manifest: {
-          id: process.env.VITE_BASE_PATH || '/',
+          id: basePath,
+          lang: 'fr',
           name: 'Paysage Concept',
           short_name: 'Paysage',
           description: 'Application de gestion de chantiers et pointage terrain',
@@ -77,7 +80,7 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg}'],
+          globPatterns: ['**/*.{js,css,html,jpg,jpeg}', 'assets/*.{png,svg,ico}'],
           globIgnores: [
             '**/node_modules/**/*',
             'sw.js',

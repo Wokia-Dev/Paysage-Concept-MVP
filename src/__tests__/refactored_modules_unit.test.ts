@@ -451,7 +451,7 @@ describe('Refactored Pure Modules & Services Unit Tests', () => {
           statut: 'en_cours',
         });
         assert.equal(createRes.ok, false);
-        assert.match(createRes.error || '', /Erreur Supabase : new row violates row-level security/);
+        assert.match(createRes.error || '', /Erreur d'enregistrement : new row violates row-level security/);
         assert.equal(putStub.mock.callCount(), 0);
 
         const updateRes = await updateChantier('c1', {

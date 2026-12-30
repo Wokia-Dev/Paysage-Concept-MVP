@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { db, reseedDatabase } from '../lib/db';
+import { db } from '../lib/db';
 import { syncEngine } from '../lib/sync';
+
+const DEMO_ENABLED = import.meta.env.VITE_ENABLE_DEMO === 'true';
 
 export interface DbStats {
   pointagesCount: number;
@@ -9,7 +11,7 @@ export interface DbStats {
   profilesCount: number;
 }
 
-export function usePlusDiagnostics(isOnline: boolean) {
+export function usePlusDiagnostics(isOnline: boolean, isDemo = false) {
   const [dbStats, setDbStats] = useState<DbStats>({
     pointagesCount: 0,
     unsyncedCount: 0,
@@ -69,20 +71,25 @@ export function usePlusDiagnostics(isOnline: boolean) {
     } else if (res.failed > 0) {
       setMessage(`⚠️ Échec sur ${res.failed} pointage(s) : ${res.lastError}`);
     } else if (res.success > 0) {
-      setMessage(`✅ Succès : ${res.success} pointage(s) enregistré(s) dans Supabase !`);
+      setMessage(`✅ Succès : ${res.success} pointage(s) synchronisé(s).`);
     } else {
-      setMessage('Tous les pointages sont déjà synchronisés dans Supabase.');
+      setMessage('✅ Toutes vos données sont déjà synchronisées.');
     }
   };
 
   const handleResetDemoData = async () => {
-    if (confirm('Réinitialiser le cache local et recharger les données fraîches ?')) {
+    if (!DEMO_ENABLED) return;
+    if (!isDemo) {
+      setMessage(
+        '⚠️ Réinitialisation démo disponible uniquement lorsque vous êtes en mode Démo locale.'
+      );
+      return;
+    }
+    if (confirm('Réinitialiser le cache local et recharger les données de démonstration ?')) {
+      const { reseedDatabase } = await import('../lib/demoSeed');
       await reseedDatabase();
-      if (isOnline) {
-        await syncEngine.pullRemoteChantiers();
-      }
       await loadStats();
-      setMessage('Cache IndexedDB réinitialisé et synchronisé avec succès.');
+      setMessage('✅ Données de démonstration réinitialisées.');
     }
   };
 

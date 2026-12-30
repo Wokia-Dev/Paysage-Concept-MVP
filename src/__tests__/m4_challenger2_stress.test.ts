@@ -126,8 +126,13 @@ describe('Milestone 4 Empirical Adversarial Stress Harness (Challenger 2)', () =
       );
       assert.match(
         authContextContent,
-        /logout[\s\S]*?localStorage\.removeItem\(LOCAL_STORAGE_ACTIVE_PROFILE_KEY\)/,
-        'Logout must clear active profile from localStorage'
+        /clearSessionAndLocalData[\s\S]*?removeStoredFlag\(LOCAL_STORAGE_ACTIVE_PROFILE_KEY\)/,
+        'clearSessionAndLocalData must clear active profile from localStorage'
+      );
+      assert.match(
+        authContextContent,
+        /logout[\s\S]*?clearSessionAndLocalData\(\)/,
+        'Logout must invoke clearSessionAndLocalData to purge session and local IndexedDB tables'
       );
     });
   });

@@ -27,7 +27,8 @@ import {
 } from '../lib/chatService.ts';
 import { generateDemoChatSeed } from '../data/mockChannels.ts';
 import { CHANTIER_IDS, DEMO_CHANNEL_IDS, PROFILE_IDS } from '../lib/seedIds.ts';
-import { db, ensureSeedData, INITIAL_CHANTIERS } from '../lib/db.ts';
+import { db } from '../lib/db.ts';
+import { ensureSeedData, INITIAL_CHANTIERS } from '../lib/demoSeed.ts';
 import { updateChantier, updateChantierStatut } from '../lib/chantiersService.ts';
 import { supabase } from '../lib/supabase.ts';
 import type { Chantier, ChantierStatut } from '../types/database';

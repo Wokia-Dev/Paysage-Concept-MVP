@@ -21,6 +21,8 @@ import { getAdminRoleBadgeClass, getAdminRoleLabel, isAdminRole } from '../../li
 import { getInitials } from '../../lib/formatters';
 import logoUrl from '../../assets/logo.png';
 
+const DEMO_ENABLED = import.meta.env.VITE_ENABLE_DEMO === 'true';
+
 interface AdminLayoutProps {
   anomaliesCount: number;
   syncing: boolean;
@@ -159,7 +161,7 @@ export function AdminLayout({ anomaliesCount, syncing, onSyncNow }: AdminLayoutP
                 ) : (
                   <WifiOff className="w-3.5 h-3.5 text-amber-400" />
                 )}
-                <span>{isDemo ? 'Démo locale' : isOnline ? 'Supabase en ligne' : 'Hors-ligne'}</span>
+                <span>{DEMO_ENABLED && isDemo ? 'Démo locale' : isOnline ? 'En ligne' : 'Hors-ligne'}</span>
               </span>
               <button
                 type="button"

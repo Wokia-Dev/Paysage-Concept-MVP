@@ -3,7 +3,6 @@ import { KeyRound, RefreshCw, UserPlus, UserCog, X } from 'lucide-react';
 import type { Profile, UserRole } from '../../types/database';
 import { generateTemporaryPassword } from '../../lib/adminUtils';
 import type {
-  AccountCreationMode,
   CreateEmployeeInput,
   UpdateEmployeeInput,
 } from '../../lib/adminUsersService';
@@ -36,7 +35,6 @@ export const AdminEmployeeModal: React.FC<AdminEmployeeModalProps> = ({
   const [contractHoursInput, setContractHoursInput] = useState<string>(
     String(initialProfile?.heures_contrat_hebdo ?? 35)
   );
-  const [creationMode, setCreationMode] = useState<AccountCreationMode>('temp_password');
   const [password, setPassword] = useState(() => generateTemporaryPassword(12));
   const [newPassword, setNewPassword] = useState('');
   const [saving, setSaving] = useState(false);
@@ -62,8 +60,8 @@ export const AdminEmployeeModal: React.FC<AdminEmployeeModalProps> = ({
         telephone,
         role,
         heures_contrat_hebdo: parsedContract,
-        creationMode,
-        password: creationMode === 'temp_password' ? password : '',
+        creationMode: 'temp_password',
+        password,
       });
       setSaving(false);
       if (!res.ok) {
@@ -165,7 +163,7 @@ export const AdminEmployeeModal: React.FC<AdminEmployeeModalProps> = ({
               <input
                 type="email"
                 required
-                placeholder="prenom.nom@paysageconcept.fr"
+                placeholder="prenom.nom@entreprise.fr"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full h-11 px-3 rounded-xl bg-craie dark:bg-[#1E2E2C] border border-sable dark:border-[#304744]"
@@ -214,53 +212,34 @@ export const AdminEmployeeModal: React.FC<AdminEmployeeModalProps> = ({
 
           {isCreate ? (
             <div className="p-3.5 rounded-2xl bg-craie dark:bg-[#1E2E2C] border border-sable dark:border-[#304744] space-y-2.5">
-              <span className="font-bold block">Mode d'activation du compte</span>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setCreationMode('temp_password')}
-                  className={`py-2 px-3 rounded-xl font-bold border cursor-pointer ${
-                    creationMode === 'temp_password'
-                      ? 'bg-foret text-white border-foret dark:bg-[#235852]'
-                      : 'bg-white dark:bg-[#172322] border-sable dark:border-[#304744]'
-                  }`}
-                >
-                  Mot de passe temporaire
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCreationMode('invite')}
-                  className={`py-2 px-3 rounded-xl font-bold border cursor-pointer ${
-                    creationMode === 'invite'
-                      ? 'bg-foret text-white border-foret dark:bg-[#235852]'
-                      : 'bg-white dark:bg-[#172322] border-sable dark:border-[#304744]'
-                  }`}
-                >
-                  Lien d'invitation email
-                </button>
+              <div>
+                <span className="font-bold block">Mot de passe temporaire *</span>
+                <p className="text-[11px] text-sauge dark:text-[#9BB89B] mt-0.5">
+                  Communiquez ce mot de passe au salarié pour sa première connexion.
+                </p>
               </div>
 
-              {creationMode === 'temp_password' && (
-                <div className="flex items-center gap-2 pt-1">
-                  <div className="relative flex-1">
-                    <KeyRound className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-sauge" />
-                    <input
-                      type="text"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full h-10 pl-8 pr-3 rounded-xl bg-white dark:bg-[#172322] border border-sable dark:border-[#304744] font-mono text-xs"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPassword(generateTemporaryPassword(12))}
-                    className="h-10 px-3 rounded-xl bg-white dark:bg-[#172322] border border-sable dark:border-[#304744] font-bold flex items-center gap-1 cursor-pointer"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Générer</span>
-                  </button>
+              <div className="flex items-center gap-2 pt-1">
+                <div className="relative flex-1">
+                  <KeyRound className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-sauge" />
+                  <input
+                    type="text"
+                    required
+                    minLength={8}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full h-10 pl-8 pr-3 rounded-xl bg-white dark:bg-[#172322] border border-sable dark:border-[#304744] font-mono text-xs"
+                  />
                 </div>
-              )}
+                <button
+                  type="button"
+                  onClick={() => setPassword(generateTemporaryPassword(12))}
+                  className="h-10 px-3 rounded-xl bg-white dark:bg-[#172322] border border-sable dark:border-[#304744] font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Générer</span>
+                </button>
+              </div>
             </div>
           ) : (
             <div>

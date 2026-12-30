@@ -47,20 +47,8 @@ class SyncEngine {
   private listeners: Array<() => void> = [];
 
   constructor() {
-    if (typeof window !== 'undefined') {
-      window.addEventListener('online', () => {
-        this.triggerSync().catch(() => {});
-        this.pullRemoteData().catch(() => {});
-        pullRemoteChat().catch(() => {});
-        pullAllChantierDocuments().catch(() => {});
-      });
-      // Récupère les données fraîches de Supabase si en ligne (sans injecter de données démo)
-      if (navigator.onLine) {
-        this.pullRemoteData().catch(() => {});
-        pullRemoteChat().catch(() => {});
-        pullAllChantierDocuments().catch(() => {});
-      }
-    }
+    // Aucun effet de bord réseau au simple import du module :
+    // la synchronisation est pilotée explicitement par le cycle de vie AuthContext / UI.
   }
 
   public subscribe(listener: () => void) {
@@ -151,7 +139,8 @@ class SyncEngine {
 
       if (!session?.user) {
         requiresRealAuth = true;
-        lastError = 'Session Supabase requise : vous utilisez un compte démo local. Connectez-vous avec un vrai compte Supabase pour synchroniser vos pointages.';
+        lastError =
+          'Session requise : connectez-vous avec un compte actif pour synchroniser vos pointages.';
         return {
           success: 0,
           failed: pending.length,
@@ -321,16 +310,38 @@ class SyncEngine {
         await this.reconcileTable(db.affectations, remoteAffs);
       }
 
-      // 4. Pointages déclaratifs distants (triés par date décroissante)
-      const { data: remotePointages, error: pointagesErr } = await supabase
-        .from('pointages')
-        .select('*')
-        .order('date', { ascending: false })
-        .limit(300);
+      // 4. Pointages déclaratifs distants paginés (triés par date décroissante, sans plafond à 300 lignes)
+      const pageSize = 1000;
+      const maxRows = 20000;
+      const remotePointages: Array<Record<string, unknown>> = [];
+      let pointagesErr: { message?: string } | null = null;
+      let isComplete = false;
+      let from = 0;
 
-      if (!pointagesErr && Array.isArray(remotePointages)) {
-        if (remotePointages.length < 300) {
-          const remotePtIds = new Set(remotePointages.map((rp) => rp.id));
+      while (from < maxRows) {
+        const { data: batch, error: batchErr } = await supabase
+          .from('pointages')
+          .select('*')
+          .order('date', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, from + pageSize - 1);
+
+        if (batchErr || !Array.isArray(batch)) {
+          pointagesErr = batchErr || { message: 'Réponse pointages invalide' };
+          break;
+        }
+
+        remotePointages.push(...(batch as Array<Record<string, unknown>>));
+        if (batch.length < pageSize) {
+          isComplete = true;
+          break;
+        }
+        from += pageSize;
+      }
+
+      if (!pointagesErr) {
+        if (isComplete) {
+          const remotePtIds = new Set(remotePointages.map((rp) => String(rp.id)));
           const syncedLocalIds = (await db.pointages.toArray())
             .filter((pt) => pt.synced && !remotePtIds.has(pt.id))
             .map((pt) => pt.id);
@@ -340,57 +351,67 @@ class SyncEngine {
         }
 
         for (const rp of remotePointages) {
+          const rpId = String(rp.id);
+          const rpProfileId = String(rp.profile_id);
+          const rpChantierId = rp.chantier_id ? String(rp.chantier_id) : null;
+          const rpDate = String(rp.date);
+          const rpHeureDebut = typeof rp.heure_debut === 'string' ? normalizeTimeString(rp.heure_debut) : null;
+          const rpHeureFin = typeof rp.heure_fin === 'string' ? normalizeTimeString(rp.heure_fin) : null;
+          const rpSyncLe = typeof rp.synchronise_le === 'string' ? rp.synchronise_le : null;
+          const rpCreatedAt = typeof rp.created_at === 'string' ? rp.created_at : undefined;
+          const rpUpdatedAt = typeof rp.updated_at === 'string' ? rp.updated_at : undefined;
+
           const local = await db.pointages
             .where('[profile_id+date]')
-            .equals([rp.profile_id, rp.date])
+            .equals([rpProfileId, rpDate])
             .first();
 
           if (local) {
             if (!local.synced) {
               // Saisie locale en attente : NE PAS écraser les modifications locales non synchronisées
-              if (local.id !== rp.id) {
+              if (local.id !== rpId) {
                 await db.pointages.delete(local.id);
-                await db.pointages.put({ ...local, id: rp.id });
+                await db.pointages.put({ ...local, id: rpId });
               }
             } else {
               // Saisie locale déjà synchronisée : mettre à jour avec les valeurs distantes certifiées
-              if (local.id !== rp.id) {
+              if (local.id !== rpId) {
                 await db.pointages.delete(local.id);
               }
               await db.pointages.put({
-                id: rp.id,
-                profile_id: rp.profile_id,
-                chantier_id: rp.chantier_id,
-                date: rp.date,
-                heure_debut: rp.heure_debut ? normalizeTimeString(rp.heure_debut) : null,
-                heure_fin: rp.heure_fin ? normalizeTimeString(rp.heure_fin) : null,
+                id: rpId,
+                profile_id: rpProfileId,
+                chantier_id: rpChantierId,
+                date: rpDate,
+                heure_debut: rpHeureDebut,
+                heure_fin: rpHeureFin,
                 heures_totales: Number(rp.heures_totales) || 0,
                 temps_pause: Number(rp.temps_pause) || 0,
                 heures_sup: Number(rp.heures_sup) || 0,
-                synchronise_le: rp.synchronise_le,
+                synchronise_le: rpSyncLe,
                 synced: true,
                 error: null,
-                created_at: rp.created_at,
-                updated_at: rp.updated_at,
+                created_at: rpCreatedAt,
+                updated_at: rpUpdatedAt,
               });
             }
           } else {
             // Aucun enregistrement local : insertion directe
             await db.pointages.put({
-              id: rp.id,
-              profile_id: rp.profile_id,
-              chantier_id: rp.chantier_id,
-              date: rp.date,
-              heure_debut: rp.heure_debut ? normalizeTimeString(rp.heure_debut) : null,
-              heure_fin: rp.heure_fin ? normalizeTimeString(rp.heure_fin) : null,
+              id: rpId,
+              profile_id: rpProfileId,
+              chantier_id: rpChantierId,
+              date: rpDate,
+              heure_debut: rpHeureDebut,
+              heure_fin: rpHeureFin,
               heures_totales: Number(rp.heures_totales) || 0,
               temps_pause: Number(rp.temps_pause) || 0,
               heures_sup: Number(rp.heures_sup) || 0,
-              synchronise_le: rp.synchronise_le,
+              synchronise_le: rpSyncLe,
               synced: true,
               error: null,
-              created_at: rp.created_at,
-              updated_at: rp.updated_at,
+              created_at: rpCreatedAt,
+              updated_at: rpUpdatedAt,
             });
           }
         }
@@ -398,7 +419,7 @@ class SyncEngine {
 
       this.notify();
     } catch (err) {
-      console.warn('Erreur lors de la récupération distante Supabase:', err);
+      console.warn('Erreur lors de la récupération distante:', err);
     }
   }
 
@@ -412,8 +433,8 @@ class SyncEngine {
     if (!pointagesResult.requiresRealAuth) {
       await pullRemoteChat().catch(() => {});
       await pullAllChantierDocuments().catch(() => {});
+      await syncPendingChatMessages().catch(() => {});
     }
-    await syncPendingChatMessages().catch(() => {});
     this.notify();
     return pointagesResult;
   }

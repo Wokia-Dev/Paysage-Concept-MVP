@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFilesConcat } from './helpers/sourceReader.ts';
 
 import {
   ADMIN_MIN_VIEWPORT_WIDTH,
@@ -794,35 +795,37 @@ describe('Portail PC Gestion & Admin (/admin/*)', () => {
           gte: () => ({
             lte: () => ({
               order: () => ({
-                range: async (fromIdx: number, toIdx: number) => {
-                  rangeCalls += 1;
-                  if (fromIdx === 0) {
-                    const batch = Array.from({ length: toIdx - fromIdx + 1 }, (_, i) => ({
-                      id: `pt-${i}`,
-                      profile_id: 'p-ouvrier',
-                      chantier_id: 'c-laurent',
-                      date: '2026-10-12',
-                      heures_totales: 7,
-                      temps_pause: 0.5,
-                      heures_sup: 0,
-                    }));
-                    return { data: batch, error: null };
-                  }
-                  return {
-                    data: [
-                      {
-                        id: 'pt-1000',
+                order: () => ({
+                  range: async (fromIdx: number, toIdx: number) => {
+                    rangeCalls += 1;
+                    if (fromIdx === 0) {
+                      const batch = Array.from({ length: toIdx - fromIdx + 1 }, (_, i) => ({
+                        id: `pt-${i}`,
                         profile_id: 'p-ouvrier',
                         chantier_id: 'c-laurent',
-                        date: '2026-10-13',
-                        heures_totales: 8,
+                        date: '2026-10-12',
+                        heures_totales: 7,
                         temps_pause: 0.5,
-                        heures_sup: 1,
-                      },
-                    ],
-                    error: null,
-                  };
-                },
+                        heures_sup: 0,
+                      }));
+                      return { data: batch, error: null };
+                    }
+                    return {
+                      data: [
+                        {
+                          id: 'pt-1000',
+                          profile_id: 'p-ouvrier',
+                          chantier_id: 'c-laurent',
+                          date: '2026-10-13',
+                          heures_totales: 8,
+                          temps_pause: 0.5,
+                          heures_sup: 1,
+                        },
+                      ],
+                      error: null,
+                    };
+                  },
+                }),
               }),
             }),
           }),
@@ -882,7 +885,10 @@ describe('Portail PC Gestion & Admin (/admin/*)', () => {
 
   describe('7. Contrats Sécurité Login, AuthContext, App.tsx & Migration SQL', () => {
     it('removes public registration from Login.tsx and blocks inactive accounts in AuthContext.tsx', () => {
-      const loginSrc = readFileSync(resolve(projectRoot, 'src/pages/Login.tsx'), 'utf-8');
+      const loginSrc = readFilesConcat([
+        'src/pages/Login.tsx',
+        'src/components/auth/DemoQuickAuth.tsx',
+      ]);
       const authSrc = readFileSync(resolve(projectRoot, 'src/context/AuthContext.tsx'), 'utf-8');
       const appSrc = readFileSync(resolve(projectRoot, 'src/App.tsx'), 'utf-8');
 
@@ -911,7 +917,10 @@ describe('Portail PC Gestion & Admin (/admin/*)', () => {
 
     it('preserves /admin/* post-login redirects safely and excludes AdminPortal from Workbox precache', () => {
       const appSrc = readFileSync(resolve(projectRoot, 'src/App.tsx'), 'utf-8');
-      const loginSrc = readFileSync(resolve(projectRoot, 'src/pages/Login.tsx'), 'utf-8');
+      const loginSrc = readFilesConcat([
+        'src/pages/Login.tsx',
+        'src/components/auth/DemoQuickAuth.tsx',
+      ]);
       const viteSrc = readFileSync(resolve(projectRoot, 'vite.config.ts'), 'utf-8');
 
       assert.match(appSrc, /buildRequestedRedirectPath\(location\)/);
