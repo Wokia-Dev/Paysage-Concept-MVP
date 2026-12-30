@@ -347,7 +347,7 @@ describe('Empirical Adversarial Stress Harness: Theme Tokens & BottomNav (M1)', 
 
       // BottomNav pb-safe
       assert.match(bottomNavContent, /pb-safe/, 'BottomNav must include pb-safe');
-      assert.match(indexCss, /calc\(env\(safe-area-inset-bottom,\s*0px\)\s*\+\s*0\.75rem\)/);
+      assert.match(indexCss, /max\(env\(safe-area-inset-bottom,\s*0px\),\s*0\.5rem\)/);
 
       // AppLayout pt-safe
       assert.match(appLayoutContent, /pt-safe/, 'AppLayout header must include pt-safe');
